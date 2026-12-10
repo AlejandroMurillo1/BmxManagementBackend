@@ -1,0 +1,318 @@
+@startuml BMX_Racing_MER_v2
+hide circle
+skinparam linetype ortho
+skinparam roundcorner 8
+skinparam shadowing false
+skinparam packageStyle rectangle
+
+skinparam entity {
+  BackgroundColor #FFFFFF
+  BorderColor #2C3E50
+  HeaderBackgroundColor #ECEFF1
+}
+
+' ======================================================
+' BOUNDED CONTEXT 1: schema "iam"
+' ======================================================
+package "Schema: iam (Identidad, Organizaciones y RBAC)" #F8FAFC {
+
+  entity "users" as users {
+    * id : UUID <<PK>>
+    --
+    * email : VARCHAR <<UK>>
+    * password_hash : VARCHAR
+    * first_name : VARCHAR
+    * last_name : VARCHAR
+    * is_active : BOOLEAN
+    * created_at : TIMESTAMP
+    * updated_at : TIMESTAMP
+  }
+
+  entity "athlete_profiles" as athlete_profiles {
+    * id : UUID <<PK>>
+    --
+    * user_id : UUID <<FK, UK>>
+    birth_date : DATE
+    gender : ENUM(MALE, FEMALE, OTHER)
+    category : VARCHAR
+    * created_at : TIMESTAMP
+    * updated_at : TIMESTAMP
+  }
+
+  entity "organizations" as organizations {
+    * id : UUID <<PK>>
+    --
+    * name : VARCHAR
+    * type : ENUM(CLUB, SELECTION)
+    city : VARCHAR
+    * is_active : BOOLEAN
+    * created_by : UUID <<FK>>
+    * created_at : TIMESTAMP
+  }
+
+  entity "organization_memberships" as memberships {
+    * id : UUID <<PK>>
+    --
+    * user_id : UUID <<FK, UK1>>
+    * organization_id : UUID <<FK, UK1>>
+    * role : ENUM(ATHLETE, COACH, PRESIDENT) <<UK1>>
+    * status : ENUM(ACTIVE, REVOKED, LEFT)
+    * joined_at : TIMESTAMP
+    updated_by : UUID <<FK>>
+  }
+
+  entity "invitations" as invitations {
+    * id : UUID <<PK>>
+    --
+    * organization_id : UUID <<FK>>
+    * invited_email : VARCHAR
+    * target_role : ENUM(ATHLETE, COACH, PRESIDENT)
+    * token : VARCHAR <<UK>>
+    * status : ENUM(PENDING, ACCEPTED, REVOKED, EXPIRED)
+    * expires_at : TIMESTAMP
+    * invited_by : UUID <<FK>>
+    * created_at : TIMESTAMP
+  }
+}
+
+' ======================================================
+' BOUNDED CONTEXT 2: schema "equipment"
+' ======================================================
+package "Schema: equipment (Equipamiento)" #FFFBEB {
+
+  entity "tire_specs" as tire_specs {
+    * id : UUID <<PK>>
+    --
+    * brand : VARCHAR
+    * model : VARCHAR
+    * size_label : VARCHAR
+    * effective_circumference_mm : DECIMAL
+    * effective_diameter_in : DECIMAL
+    * is_system_default : BOOLEAN
+  }
+
+  entity "bike_setups" as bike_setups {
+    * id : UUID <<PK>>
+    --
+    * athlete_id : UUID <<FK -> iam>>
+    * name : VARCHAR
+    * wheel_class : ENUM(CLASS_20, CRUISER_24)
+    frame : VARCHAR
+    frame_size : VARCHAR
+    handlebar : VARCHAR
+    handlebar_rise_in : DECIMAL
+    * crank_length_mm : DECIMAL
+    * chainring_teeth : INT
+    * rear_cog_teeth : INT
+    * rear_tire_id : UUID <<FK>>
+    front_tire_id : UUID <<FK>>
+    default_psi_front : DECIMAL
+    default_psi_rear : DECIMAL
+    * is_primary : BOOLEAN
+    * is_active : BOOLEAN
+    * created_at : TIMESTAMP
+    * updated_at : TIMESTAMP
+  }
+}
+
+' ======================================================
+' BOUNDED CONTEXT 3: schema "training"
+' ======================================================
+package "Schema: training (Sesiones, Asistencia y Ciclos)" #F0FDF4 {
+
+  entity "training_cycles" as training_cycles {
+    * id : UUID <<PK, UK1>>
+    --
+    organization_id : UUID <<FK -> iam, UK1>>
+    * name : VARCHAR
+    * start_date : DATE
+    * end_date : DATE
+    notes : TEXT
+    * created_by : UUID <<FK -> iam>>
+    * created_at : TIMESTAMP
+  }
+
+  entity "training_sessions" as training_sessions {
+    * id : UUID <<PK>>
+    --
+    organization_id : UUID <<FK -> iam, FK_COMP>>
+    cycle_id : UUID <<FK_COMP>>
+    track_id : UUID <<FK -> timetrials>>
+    * title : VARCHAR
+    * session_type : ENUM(TRACK, GATE_START, SPRINTS, TIME_TRIAL, OTHER)
+    * scheduled_at : TIMESTAMP
+    duration_minutes : INT
+    * visibility : ENUM(ORGANIZATION, PRIVATE)
+    * status : ENUM(SCHEDULED, IN_PROGRESS, COMPLETED, CANCELLED)
+    plan_notes : TEXT
+    coach_summary : TEXT
+    * created_by : UUID <<FK -> iam>>
+    * created_at : TIMESTAMP
+    * updated_at : TIMESTAMP
+  }
+
+  entity "session_attendances" as attendances {
+    * id : UUID <<PK>>
+    --
+    * session_id : UUID <<FK, UK1>>
+    * athlete_id : UUID <<FK -> iam, UK1>>
+    * rsvp_status : ENUM(PENDING, GOING, NOT_GOING)
+    rsvp_at : TIMESTAMP
+    actual_status : ENUM(PRESENT, ABSENT, INJURED, EXCUSED)
+    rpe_fatigue : INT
+    athlete_notes : TEXT
+    confirmed_by : UUID <<FK -> iam>>
+    * updated_at : TIMESTAMP
+  }
+}
+
+' ======================================================
+' BOUNDED CONTEXT 4: schema "timetrials"
+' ======================================================
+package "Schema: timetrials (Núcleo Offline-First)" #EFF6FF {
+
+  entity "tracks" as tracks {
+    * id : UUID <<PK>>
+    --
+    * name : VARCHAR
+    * city : VARCHAR
+    length_meters : INT
+    surface_type : ENUM(SOILTAC, DIRT, ASPHALT, MIXED)
+    * is_verified : BOOLEAN
+    created_by : UUID <<FK -> iam>>
+    * created_at : TIMESTAMP
+  }
+
+  entity "test_types" as test_types {
+    * id : UUID <<PK>>
+    --
+    organization_id : UUID <<FK -> iam>>
+    * name : VARCHAR
+    * category : ENUM(FULL_LAP, STRAIGHT, HOLESHOT, GATE_START, SPRINT, OTHER)
+    distance_meters : INT
+    * is_system_default : BOOLEAN
+  }
+
+  entity "time_trial_blocks" as tt_blocks {
+    * id : UUID <<PK>>
+    --
+    * session_id : UUID <<FK -> training>>
+    * test_type_id : UUID <<FK>>
+    * track_condition : ENUM(DRY, WET, MUDDY, LOOSE)
+    wind_condition : ENUM(NONE, HEADWIND, TAILWIND, CROSSWIND)
+    * timing_method : ENUM(PHOTOCELL, MANUAL_STOPWATCH, TRANSPONDER)
+    * has_rivals : BOOLEAN
+    notes : TEXT
+    * created_by : UUID <<FK -> iam>>
+    * created_at : TIMESTAMP
+  }
+
+  entity "time_trial_rounds" as tt_rounds {
+    * id : UUID <<PK>>
+    --
+    * block_id : UUID <<FK>>
+    * athlete_id : UUID <<FK -> iam>>
+    * round_number : INT
+    * time_ms : INT
+    reaction_time_ms : INT
+    rest_seconds : INT
+    splits : JSONB
+    bike_setup_id : UUID <<FK -> equipment>>
+    * bike_snapshot : JSONB
+    * is_valid : BOOLEAN
+    invalidation_reason : VARCHAR
+    * visibility : ENUM(ORGANIZATION, PRIVATE)
+    * recorded_at : TIMESTAMP
+    * recorded_by : UUID <<FK -> iam>>
+    synced_at : TIMESTAMP
+  }
+}
+
+' ======================================================
+' BOUNDED CONTEXT 5: schema "physical"
+' ======================================================
+package "Schema: physical (Rendimiento Físico)" #FAF5FF {
+
+  entity "exercises" as exercises {
+    * id : UUID <<PK>>
+    --
+    organization_id : UUID <<FK -> iam>>
+    * name : VARCHAR
+    * category : ENUM(STRENGTH, POWER, PLYOMETRICS, CORE, OTHER)
+    * is_system_default : BOOLEAN
+  }
+
+  entity "one_rm_records" as one_rm {
+    * id : UUID <<PK>>
+    --
+    * athlete_id : UUID <<FK -> iam>>
+    * exercise_id : UUID <<FK>>
+    * weight_kg : DECIMAL
+    * measurement_method : ENUM(ENCODER, DIRECT_TEST, ESTIMATED)
+    * is_verified : BOOLEAN
+    * recorded_at : DATE
+    * recorded_by : UUID <<FK -> iam>>
+    notes : TEXT
+    * created_at : TIMESTAMP
+  }
+
+  entity "body_measurements" as body_measurements {
+    * id : UUID <<PK>>
+    --
+    * athlete_id : UUID <<FK -> iam>>
+    * weight_kg : DECIMAL
+    height_cm : DECIMAL
+    body_fat_pct : DECIMAL
+    extra_metrics : JSONB
+    * recorded_at : DATE
+    * recorded_by : UUID <<FK -> iam>>
+    * created_at : TIMESTAMP
+  }
+}
+
+' ======================================================
+' RELACIONES INTRA-CONTEXTO (Línea continua = TypeORM Relation)
+' ======================================================
+users ||--o| athlete_profiles : "tiene perfil"
+users ||--o{ memberships : "pertenece"
+organizations ||--o{ memberships : "agrupa"
+organizations ||--o{ invitations : "emite"
+
+tire_specs ||--o{ bike_setups : "rear_tire"
+tire_specs |o--o{ bike_setups : "front_tire"
+
+training_cycles |o--o{ training_sessions : "FK comp (cycle_id, org_id)"
+training_sessions ||--o{ attendances : "registra"
+
+test_types ||--o{ tt_blocks : "tipo de prueba"
+tt_blocks ||--o{ tt_rounds : "compuesto por"
+
+exercises ||--o{ one_rm : "evaluado en"
+
+' ======================================================
+' REFERENCIAS CROSS-CONTEXTO (Línea punteada = UUID + Facade + SQL FK)
+' ======================================================
+athlete_profiles ||..o{ bike_setups : "athlete_id"
+organizations |o..o{ training_cycles : "org_id"
+organizations |o..o{ training_sessions : "org_id"
+tracks |o..o{ training_sessions : "track_id"
+athlete_profiles ||..o{ attendances : "athlete_id"
+
+organizations |o..o{ test_types : "org_id"
+training_sessions ||..o{ tt_blocks : "session_id"
+athlete_profiles ||..o{ tt_rounds : "athlete_id"
+bike_setups |o..o{ tt_rounds : "bike_setup_id"
+
+organizations |o..o{ exercises : "org_id"
+athlete_profiles ||..o{ one_rm : "athlete_id"
+athlete_profiles ||..o{ body_measurements : "athlete_id"
+
+legend right
+  |= Línea |= Significado Arquitectónico |
+  | ─── (Continua) | Relación **Intra-Contexto** (Entidades TypeORM en el mismo módulo) |
+  | ┄┄┄ (Punteada) | Referencia **Cross-Contexto** (Solo UUID en TypeORM + Facade NestJS + SQL FK) |
+  | FK_COMP | Llave foránea compuesta `(cycle_id, organization_id)` que evita anomalías |
+  | Auditoría | `*_by` referencia siempre a `iam.users.id` (omitido como flecha) |
+endlegend
+
+@enduml
