@@ -1,0 +1,39 @@
+services:
+  postgres-dev:
+    image: postgres:16-alpine
+    container_name: holeshot-postgres-dev
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: bmx_racing_dev
+      POSTGRES_USER: bmx_dev
+      POSTGRES_PASSWORD: bmx_dev_password
+    ports:
+      - '5432:5432'
+    volumes:
+      - pgdata-dev:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U bmx_dev -d bmx_racing_dev']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  postgres-test:
+    image: postgres:16-alpine
+    container_name: holeshot-postgres-test
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: bmx_racing_test
+      POSTGRES_USER: bmx_test
+      POSTGRES_PASSWORD: bmx_test_password
+    ports:
+      - '5434:5432'
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U bmx_test -d bmx_racing_test']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  pgdata-dev:
