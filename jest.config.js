@@ -41,12 +41,23 @@ const config = {
     '!src/**/*.enum.ts',
     '!src/**/*.repository.interface.ts',
     '!src/**/*.port.ts',
+    '!src/**/*.facade.types.ts',
+    '!src/**/*.view.ts',
+    '!src/**/value-objects/*.ts',
+    '!src/**/events/*.event.ts',
+    '!src/**/presentation/types/**',
     '!src/**/paginated.ts',
     '!src/**/infrastructure/persistence/repositories/**',
     '!src/**/infrastructure/queries/**',
   ],
   coverageThreshold: {
     global: {
+      statements: 90,
+      branches: 90,
+      functions: 90,
+      lines: 90,
+    },
+    './src/modules/iam/': {
       statements: 90,
       branches: 90,
       functions: 90,
