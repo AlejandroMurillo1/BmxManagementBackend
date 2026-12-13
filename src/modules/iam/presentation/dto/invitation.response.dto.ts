@@ -1,10 +1,12 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import type {
   CreatedInvitationView,
   InvitationView,
+  MyInvitationView,
 } from '../../application/views/invitation.view';
 import { InvitationStatus } from '../../domain/enums/invitation-status.enum';
 import { MembershipRole } from '../../domain/enums/membership-role.enum';
+import { OrganizationType } from '../../domain/enums/organization-type.enum';
 
 export class InvitationResponseDto {
   @ApiProperty()
@@ -56,6 +58,26 @@ export class CreatedInvitationResponseDto {
     const dto = new CreatedInvitationResponseDto();
     dto.invitation = InvitationResponseDto.from(view.invitation);
     dto.token = view.token;
+    return dto;
+  }
+}
+
+export class MyInvitationResponseDto extends InvitationResponseDto {
+  @ApiProperty()
+  organizationName!: string;
+
+  @ApiProperty({ enum: OrganizationType })
+  organizationType!: OrganizationType;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  organizationCity!: string | null;
+
+  static fromMine(view: MyInvitationView): MyInvitationResponseDto {
+    const dto = new MyInvitationResponseDto();
+    Object.assign(dto, InvitationResponseDto.from(view));
+    dto.organizationName = view.organizationName;
+    dto.organizationType = view.organizationType;
+    dto.organizationCity = view.organizationCity;
     return dto;
   }
 }

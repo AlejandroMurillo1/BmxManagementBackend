@@ -3,4 +3,5 @@ export enum InvitationStatus {
   ACCEPTED = 'ACCEPTED',
   REVOKED = 'REVOKED',
   EXPIRED = 'EXPIRED',
+  DECLINED = 'DECLINED',
 }

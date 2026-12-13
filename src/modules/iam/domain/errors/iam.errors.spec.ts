@@ -30,6 +30,7 @@ describe('IamErrors catalog', () => {
       [IamErrors.invitationNotPending(), ConflictError, 'INVITATION_NOT_PENDING'],
       [IamErrors.invitationAlreadyPending(), ConflictError, 'INVITATION_ALREADY_PENDING'],
       [IamErrors.alreadyMember(), ConflictError, 'ALREADY_MEMBER'],
+      [IamErrors.athleteAlreadyInClub(), ConflictError, 'ATHLETE_ALREADY_IN_CLUB'],
       [IamErrors.membershipNotActive(), ConflictError, 'MEMBERSHIP_NOT_ACTIVE'],
       [IamErrors.lastPresident(), ConflictError, 'LAST_PRESIDENT'],
       [IamErrors.insufficientOrgRole(), ForbiddenError, 'INSUFFICIENT_ORG_ROLE'],

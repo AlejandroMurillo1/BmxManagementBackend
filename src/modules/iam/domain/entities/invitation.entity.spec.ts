@@ -174,4 +174,47 @@ describe('Invitation entity', () => {
       expect.objectContaining({ code: 'INVITATION_NOT_PENDING' }),
     );
   });
+
+  it('[IAM-INV-08] should decline PENDING invitation for matching email and reject expired, mismatched or non-PENDING', () => {
+    const clock = new FixedClock('2026-01-15T12:00:00.000Z');
+    const inv = Invitation.create(
+      {
+        organizationId,
+        invitedEmail: 'rider@bmx.co',
+        targetRole: MembershipRole.ATHLETE,
+        tokenHash: validTokenHash,
+        invitedBy,
+        ttlDays: 7,
+      },
+      clock,
+    );
+
+    expect(() => inv.decline('other@bmx.co', clock.now())).toThrow(
+      expect.objectContaining({ code: 'INVITATION_EMAIL_MISMATCH' }),
+    );
+    expect(inv.status).toBe(InvitationStatus.PENDING);
+
+    inv.decline('  Rider@BMX.co ', new Date('2026-01-16T00:00:00.000Z'));
+    expect(inv.status).toBe(InvitationStatus.DECLINED);
+
+    expect(() => inv.decline('rider@bmx.co', clock.now())).toThrow(
+      expect.objectContaining({ code: 'INVITATION_NOT_PENDING' }),
+    );
+
+    const expiredInv = Invitation.create(
+      {
+        organizationId,
+        invitedEmail: 'rider@bmx.co',
+        targetRole: MembershipRole.ATHLETE,
+        tokenHash: validTokenHash,
+        invitedBy,
+        ttlDays: 7,
+      },
+      clock,
+    );
+    expect(() =>
+      expiredInv.decline('rider@bmx.co', new Date('2026-01-22T12:00:00.000Z')),
+    ).toThrow(expect.objectContaining({ code: 'INVITATION_EXPIRED' }));
+    expect(expiredInv.status).toBe(InvitationStatus.EXPIRED);
+  });
 });

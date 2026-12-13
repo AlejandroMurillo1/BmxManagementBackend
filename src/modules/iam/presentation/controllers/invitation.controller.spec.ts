@@ -23,7 +23,10 @@ const sampleInvitationView = {
 describe('InvitationController', () => {
   let controller: InvitationController;
   let service: jest.Mocked<
-    Pick<InvitationService, 'create' | 'list' | 'revoke' | 'accept'>
+    Pick<
+      InvitationService,
+      'create' | 'list' | 'listMine' | 'revoke' | 'accept' | 'acceptById' | 'declineById'
+    >
   >;
 
   beforeEach(async () => {
@@ -33,6 +36,14 @@ describe('InvitationController', () => {
         token: 'plain-token-123',
       }),
       list: jest.fn().mockResolvedValue([sampleInvitationView]),
+      listMine: jest.fn().mockResolvedValue([
+        {
+          ...sampleInvitationView,
+          organizationName: 'Club BMX Envigado',
+          organizationType: OrganizationType.CLUB,
+          organizationCity: 'Envigado',
+        },
+      ]),
       revoke: jest.fn().mockResolvedValue({
         ...sampleInvitationView,
         status: InvitationStatus.REVOKED,
@@ -45,6 +56,19 @@ describe('InvitationController', () => {
         status: MembershipStatus.ACTIVE,
         joinedAt: new Date('2026-01-15T12:00:00.000Z'),
         updatedBy: null,
+      }),
+      acceptById: jest.fn().mockResolvedValue({
+        id: 'mem-1',
+        userId: 'user-2',
+        organizationId: 'org-1',
+        role: MembershipRole.ATHLETE,
+        status: MembershipStatus.ACTIVE,
+        joinedAt: new Date('2026-01-15T12:00:00.000Z'),
+        updatedBy: null,
+      }),
+      declineById: jest.fn().mockResolvedValue({
+        ...sampleInvitationView,
+        status: InvitationStatus.DECLINED,
       }),
     };
 
@@ -99,6 +123,33 @@ describe('InvitationController', () => {
       'plain-token-123',
     );
     expect(accepted.id).toBe('mem-1');
+
+    const mine = await controller.listMine(
+      { userId: 'user-2', email: 'rider@bmx.co', athleteProfileId: null },
+      { status: InvitationStatus.PENDING },
+    );
+    expect(service.listMine).toHaveBeenCalledWith('rider@bmx.co', InvitationStatus.PENDING);
+    expect(mine[0]?.organizationName).toBe('Club BMX Envigado');
+
+    const acceptedById = await controller.acceptById(
+      'inv-1',
+      { userId: 'user-2', email: 'rider@bmx.co', athleteProfileId: null },
+    );
+    expect(service.acceptById).toHaveBeenCalledWith(
+      { userId: 'user-2', email: 'rider@bmx.co' },
+      'inv-1',
+    );
+    expect(acceptedById.id).toBe('mem-1');
+
+    const declinedById = await controller.declineById(
+      'inv-1',
+      { userId: 'user-2', email: 'rider@bmx.co', athleteProfileId: null },
+    );
+    expect(service.declineById).toHaveBeenCalledWith(
+      { userId: 'user-2', email: 'rider@bmx.co' },
+      'inv-1',
+    );
+    expect(declinedById.status).toBe(InvitationStatus.DECLINED);
   });
 
   it('[IAM-CTL-08] should declare @OrgRoles([COACH, PRESIDENT]) on create, list and revoke', () => {

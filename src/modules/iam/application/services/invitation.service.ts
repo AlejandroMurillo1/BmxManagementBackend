@@ -8,8 +8,9 @@ import { AthleteProfile } from '../../domain/entities/athlete-profile.entity';
 import { Invitation } from '../../domain/entities/invitation.entity';
 import { OrganizationMembership } from '../../domain/entities/organization-membership.entity';
 import { normalizeAndValidateEmail } from '../../domain/entities/user.entity';
-import type { InvitationStatus } from '../../domain/enums/invitation-status.enum';
+import { InvitationStatus } from '../../domain/enums/invitation-status.enum';
 import { MembershipRole } from '../../domain/enums/membership-role.enum';
+import { OrganizationType } from '../../domain/enums/organization-type.enum';
 import { IamErrors } from '../../domain/errors/iam.errors';
 import {
   IAM_EVENTS,
@@ -40,7 +41,11 @@ import {
   INVITATION_TOKEN_SERVICE,
   type InvitationTokenService,
 } from '../ports/invitation-token.port';
-import type { CreatedInvitationView, InvitationView } from '../views/invitation.view';
+import type {
+  CreatedInvitationView,
+  InvitationView,
+  MyInvitationView,
+} from '../views/invitation.view';
 import type { MembershipView } from '../views/membership.view';
 
 export interface OrgStaffActor {
@@ -156,6 +161,67 @@ export class InvitationService {
       throw IamErrors.invitationNotFound();
     }
 
+    return this.acceptResolvedInvitation(actor, invitation);
+  }
+
+  async acceptById(actor: AcceptingUserActor, invitationId: string): Promise<MembershipView> {
+    const invitation = await this.invitationRepo.findById(invitationId);
+    if (!invitation) {
+      throw IamErrors.invitationNotFound();
+    }
+
+    return this.acceptResolvedInvitation(actor, invitation);
+  }
+
+  async declineById(actor: AcceptingUserActor, invitationId: string): Promise<InvitationView> {
+    const invitation = await this.invitationRepo.findById(invitationId);
+    if (!invitation) {
+      throw IamErrors.invitationNotFound();
+    }
+
+    try {
+      invitation.decline(actor.email, this.clock.now());
+    } catch (err) {
+      if (err instanceof GoneError && err.code === 'INVITATION_EXPIRED') {
+        await this.invitationRepo.save(invitation);
+      }
+      throw err;
+    }
+
+    await this.invitationRepo.save(invitation);
+    return this.toInvitationView(invitation);
+  }
+
+  async listMine(email: string, status?: InvitationStatus): Promise<MyInvitationView[]> {
+    const normalizedEmail = normalizeAndValidateEmail(email);
+    const now = this.clock.now();
+    const items = await this.invitationRepo.listByInvitedEmail(normalizedEmail);
+
+    const views: MyInvitationView[] = items.map((item) => {
+      const base = this.toInvitationView(item.invitation);
+      const effectiveStatus =
+        base.status === InvitationStatus.PENDING && item.invitation.isExpired(now)
+          ? InvitationStatus.EXPIRED
+          : base.status;
+      return {
+        ...base,
+        status: effectiveStatus,
+        organizationName: item.organizationName,
+        organizationType: item.organizationType,
+        organizationCity: item.organizationCity,
+      };
+    });
+
+    if (status) {
+      return views.filter((view) => view.status === status);
+    }
+    return views;
+  }
+
+  private async acceptResolvedInvitation(
+    actor: AcceptingUserActor,
+    invitation: Invitation,
+  ): Promise<MembershipView> {
     try {
       invitation.accept(actor.email, this.clock.now());
     } catch (err) {
@@ -174,6 +240,24 @@ export class InvitationService {
     }
 
     const membership = await this.uow.run(async () => {
+      if (
+        invitation.targetRole === MembershipRole.ATHLETE &&
+        org.type === OrganizationType.CLUB
+      ) {
+        const activeOrgs = await this.membershipRepo.findActiveOrganizationsOfUser(
+          actor.userId,
+        );
+        const alreadyInAnotherClub = activeOrgs.some(
+          (entry) =>
+            entry.organization.type === OrganizationType.CLUB &&
+            entry.organization.id !== org.id &&
+            entry.roles.includes(MembershipRole.ATHLETE),
+        );
+        if (alreadyInAnotherClub) {
+          throw IamErrors.athleteAlreadyInClub();
+        }
+      }
+
       const existing = await this.membershipRepo.findOne(
         actor.userId,
         invitation.organizationId,

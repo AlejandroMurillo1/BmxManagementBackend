@@ -113,6 +113,20 @@ export class Invitation {
     this.props.status = InvitationStatus.ACCEPTED;
   }
 
+  decline(decliningEmail: string, now: Date): void {
+    if (this.props.status !== InvitationStatus.PENDING) {
+      throw IamErrors.invitationNotPending();
+    }
+    if (this.isExpired(now)) {
+      this.markExpired();
+      throw IamErrors.invitationExpired();
+    }
+    if (decliningEmail.trim().toLowerCase() !== this.props.invitedEmail) {
+      throw IamErrors.invitationEmailMismatch();
+    }
+    this.props.status = InvitationStatus.DECLINED;
+  }
+
   revoke(): void {
     if (this.props.status !== InvitationStatus.PENDING) {
       throw IamErrors.invitationNotPending();

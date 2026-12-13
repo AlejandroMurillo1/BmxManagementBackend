@@ -26,6 +26,7 @@ import { CreateInvitationDto } from '../dto/create-invitation.dto';
 import {
   CreatedInvitationResponseDto,
   InvitationResponseDto,
+  MyInvitationResponseDto,
 } from '../dto/invitation.response.dto';
 import { ListInvitationsQueryDto } from '../dto/list-invitations-query.dto';
 import { MembershipResponseDto } from '../dto/member.response.dto';
@@ -100,5 +101,46 @@ export class InvitationController {
       dto.token,
     );
     return MembershipResponseDto.from(view);
+  }
+
+  @Get('invitations/mine')
+  @ApiOperation({ summary: 'List in-app invitations addressed to the authenticated user' })
+  @ApiOkResponse({ type: [MyInvitationResponseDto] })
+  async listMine(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query() query: ListInvitationsQueryDto,
+  ): Promise<MyInvitationResponseDto[]> {
+    const views = await this.invitationService.listMine(user.email, query.status);
+    return views.map((view) => MyInvitationResponseDto.fromMine(view));
+  }
+
+  @Post('invitations/:invitationId/accept')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Accept an invitation from the in-app inbox by ID' })
+  @ApiOkResponse({ type: MembershipResponseDto })
+  async acceptById(
+    @Param('invitationId', new ParseUUIDPipe()) invitationId: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<MembershipResponseDto> {
+    const view = await this.invitationService.acceptById(
+      { userId: user.userId, email: user.email },
+      invitationId,
+    );
+    return MembershipResponseDto.from(view);
+  }
+
+  @Post('invitations/:invitationId/decline')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Decline a pending invitation from the in-app inbox by ID' })
+  @ApiOkResponse({ type: InvitationResponseDto })
+  async declineById(
+    @Param('invitationId', new ParseUUIDPipe()) invitationId: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<InvitationResponseDto> {
+    const view = await this.invitationService.declineById(
+      { userId: user.userId, email: user.email },
+      invitationId,
+    );
+    return InvitationResponseDto.from(view);
   }
 }
