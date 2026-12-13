@@ -14,8 +14,12 @@ export async function createTestApp(): Promise<TestAppContext> {
   }).compile();
 
   const app = moduleRef.createNestApplication();
-  await configureApp(app);
-  await app.init();
-
-  return { app, moduleRef };
+  try {
+    await configureApp(app);
+    await app.init();
+    return { app, moduleRef };
+  } catch (error) {
+    await moduleRef.close();
+    throw error;
+  }
 }
