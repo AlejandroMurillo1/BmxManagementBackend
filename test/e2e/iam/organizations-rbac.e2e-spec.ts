@@ -243,4 +243,126 @@ describe('IAM Organizations, Invitations & Immediate RBAC Revocation (E2E)', () 
       .expect(400);
     expect(badIdRes.body.code).toBe('INVALID_ORGANIZATION_ID');
   });
+
+  it('[E2E-ORG-12] should support in-app invitations/mine inbox (accept/decline by ID) and enforce max 1 active CLUB for ATHLETE while allowing SELECTION', async () => {
+    const presClubA = await registerUser(app, {
+      email: 'pres.cluba@bmx.co',
+      createAthleteProfile: false,
+    });
+    const presClubB = await registerUser(app, {
+      email: 'pres.clubb@bmx.co',
+      createAthleteProfile: false,
+    });
+    const presSelection = await registerUser(app, {
+      email: 'pres.sel@bmx.co',
+      createAthleteProfile: false,
+    });
+    const rider = await registerUser(app, {
+      email: 'inbox.rider@bmx.co',
+      createAthleteProfile: true,
+    });
+
+    const clubA = (
+      await request(app.getHttpServer())
+        .post('/api/v1/organizations')
+        .set('Authorization', `Bearer ${presClubA.accessToken}`)
+        .send({ name: 'Club A BMX', type: 'CLUB', city: 'Medellín' })
+        .expect(201)
+    ).body as { id: string };
+
+    const clubB = (
+      await request(app.getHttpServer())
+        .post('/api/v1/organizations')
+        .set('Authorization', `Bearer ${presClubB.accessToken}`)
+        .send({ name: 'Club B BMX', type: 'CLUB', city: 'Bello' })
+        .expect(201)
+    ).body as { id: string };
+
+    const selection = (
+      await request(app.getHttpServer())
+        .post('/api/v1/organizations')
+        .set('Authorization', `Bearer ${presSelection.accessToken}`)
+        .send({ name: 'Preselección Antioquia', type: 'SELECTION', city: 'Medellín' })
+        .expect(201)
+    ).body as { id: string };
+
+    // Issue 3 invitations to rider: Club A, Club B, and Selection
+    const invClubA = (
+      await request(app.getHttpServer())
+        .post(`/api/v1/organizations/${clubA.id}/invitations`)
+        .set('Authorization', `Bearer ${presClubA.accessToken}`)
+        .send({ invitedEmail: 'inbox.rider@bmx.co', targetRole: 'ATHLETE' })
+        .expect(201)
+    ).body.invitation as { id: string };
+
+    const invClubB = (
+      await request(app.getHttpServer())
+        .post(`/api/v1/organizations/${clubB.id}/invitations`)
+        .set('Authorization', `Bearer ${presClubB.accessToken}`)
+        .send({ invitedEmail: 'inbox.rider@bmx.co', targetRole: 'ATHLETE' })
+        .expect(201)
+    ).body.invitation as { id: string };
+
+    const invSel = (
+      await request(app.getHttpServer())
+        .post(`/api/v1/organizations/${selection.id}/invitations`)
+        .set('Authorization', `Bearer ${presSelection.accessToken}`)
+        .send({ invitedEmail: 'inbox.rider@bmx.co', targetRole: 'ATHLETE' })
+        .expect(201)
+    ).body.invitation as { id: string };
+
+    // Rider checks in-app inbox
+    const inboxRes = await request(app.getHttpServer())
+      .get('/api/v1/invitations/mine?status=PENDING')
+      .set('Authorization', `Bearer ${rider.accessToken}`)
+      .expect(200);
+    expect(inboxRes.body).toHaveLength(3);
+    expect(inboxRes.body).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: invClubA.id,
+          organizationName: 'Club A BMX',
+          organizationType: 'CLUB',
+        }),
+        expect.objectContaining({
+          id: invSel.id,
+          organizationName: 'Preselección Antioquia',
+          organizationType: 'SELECTION',
+        }),
+      ]),
+    );
+
+    // Rider accepts Club A directly from inbox by ID
+    await request(app.getHttpServer())
+      .post(`/api/v1/invitations/${invClubA.id}/accept`)
+      .set('Authorization', `Bearer ${rider.accessToken}`)
+      .expect(200);
+
+    // Rider tries to also accept Club B -> 409 ATHLETE_ALREADY_IN_CLUB
+    const secondClubRes = await request(app.getHttpServer())
+      .post(`/api/v1/invitations/${invClubB.id}/accept`)
+      .set('Authorization', `Bearer ${rider.accessToken}`)
+      .expect(409);
+    expect(secondClubRes.body.code).toBe('ATHLETE_ALREADY_IN_CLUB');
+
+    // Rider declines Club B from inbox
+    const declineRes = await request(app.getHttpServer())
+      .post(`/api/v1/invitations/${invClubB.id}/decline`)
+      .set('Authorization', `Bearer ${rider.accessToken}`)
+      .expect(200);
+    expect(declineRes.body.status).toBe('DECLINED');
+
+    // Rider CAN accept Preselección/Selección alongside Club A!
+    await request(app.getHttpServer())
+      .post(`/api/v1/invitations/${invSel.id}/accept`)
+      .set('Authorization', `Bearer ${rider.accessToken}`)
+      .expect(200);
+
+    // Pending inbox is now empty
+    const emptyInboxRes = await request(app.getHttpServer())
+      .get('/api/v1/invitations/mine?status=PENDING')
+      .set('Authorization', `Bearer ${rider.accessToken}`)
+      .expect(200);
+    expect(emptyInboxRes.body).toHaveLength(0);
+  });
 });

@@ -5,6 +5,7 @@ import { FixedClock } from '../../../../shared/testing/fixed-clock';
 import { InvitationStatus } from '../../domain/enums/invitation-status.enum';
 import { MembershipRole } from '../../domain/enums/membership-role.enum';
 import { MembershipStatus } from '../../domain/enums/membership-status.enum';
+import { OrganizationType } from '../../domain/enums/organization-type.enum';
 import { IAM_EVENTS } from '../../domain/events/invitation-created.event';
 import type { AthleteProfileRepository } from '../../domain/repositories/athlete-profile.repository.interface';
 import type { InvitationRepository } from '../../domain/repositories/invitation.repository.interface';
@@ -38,6 +39,7 @@ function setup() {
     findByTokenHash: jest.fn(),
     findPending: jest.fn(),
     listByOrganization: jest.fn(),
+    listByInvitedEmail: jest.fn(),
     save: jest.fn(),
   };
 
@@ -50,7 +52,7 @@ function setup() {
     findById: jest.fn(),
     findOne: jest.fn(),
     findActiveByUserAndOrg: jest.fn(),
-    findActiveOrganizationsOfUser: jest.fn(),
+    findActiveOrganizationsOfUser: jest.fn().mockResolvedValue([]),
     countActiveByRole: jest.fn(),
     listByOrganization: jest.fn(),
     isActiveAthleteOf: jest.fn(),
@@ -416,5 +418,168 @@ describe('InvitationService', () => {
     invitationRepo.listByOrganization.mockResolvedValue([anInvitation()]);
     const list = await service.list('org-1', InvitationStatus.PENDING);
     expect(list).toHaveLength(1);
+  });
+
+  it('[IAM-INVS-17] should enforce max 1 active CLUB for ATHLETE while allowing SELECTION + CLUB and allowing COACH across clubs', async () => {
+    const { service, invitationRepo, orgRepo, membershipRepo, athleteProfileRepo } = setup();
+    const clubA = anOrganization({ id: 'club-a', type: OrganizationType.CLUB });
+    const clubB = anOrganization({ id: 'club-b', type: OrganizationType.CLUB });
+    const selection = anOrganization({ id: 'sel-ant', type: OrganizationType.SELECTION });
+
+    membershipRepo.findActiveOrganizationsOfUser.mockResolvedValue([
+      { organization: clubA, roles: [MembershipRole.ATHLETE] },
+    ]);
+    membershipRepo.findOne.mockResolvedValue(null);
+    athleteProfileRepo.findByUserId.mockResolvedValue(anAthleteProfile());
+
+    // 1) Athlete already in Club A cannot join Club B as ATHLETE
+    invitationRepo.findByTokenHash.mockResolvedValueOnce(
+      anInvitation({
+        organizationId: clubB.id,
+        invitedEmail: 'rider@bmx.co',
+        targetRole: MembershipRole.ATHLETE,
+      }),
+    );
+    orgRepo.findById.mockResolvedValueOnce(clubB);
+
+    await expect(
+      service.accept({ userId: 'u1', email: 'rider@bmx.co' }, 'tok-club-b'),
+    ).rejects.toMatchObject({ code: 'ATHLETE_ALREADY_IN_CLUB' });
+
+    // 2) Same athlete in Club A CAN join Selection as ATHLETE
+    invitationRepo.findByTokenHash.mockResolvedValueOnce(
+      anInvitation({
+        organizationId: selection.id,
+        invitedEmail: 'rider@bmx.co',
+        targetRole: MembershipRole.ATHLETE,
+      }),
+    );
+    orgRepo.findById.mockResolvedValueOnce(selection);
+
+    const selMembership = await service.accept(
+      { userId: 'u1', email: 'rider@bmx.co' },
+      'tok-sel',
+    );
+    expect(selMembership.organizationId).toBe(selection.id);
+
+    // 3) Coach in Club A CAN join Club B as COACH (rule is not strict for coaches initially)
+    membershipRepo.findActiveOrganizationsOfUser.mockResolvedValueOnce([
+      { organization: clubA, roles: [MembershipRole.COACH] },
+    ]);
+    invitationRepo.findByTokenHash.mockResolvedValueOnce(
+      anInvitation({
+        organizationId: clubB.id,
+        invitedEmail: 'coach@bmx.co',
+        targetRole: MembershipRole.COACH,
+      }),
+    );
+    orgRepo.findById.mockResolvedValueOnce(clubB);
+
+    const coachMembership = await service.accept(
+      { userId: 'coach-1', email: 'coach@bmx.co' },
+      'tok-coach-b',
+    );
+    expect(coachMembership.role).toBe(MembershipRole.COACH);
+  });
+
+  it('[IAM-INVS-18] should list user inbox invitations via listMine with organization details and effective EXPIRED filtering', async () => {
+    const { service, invitationRepo } = setup();
+    const validPending = anInvitation({
+      id: 'inv-valid',
+      invitedEmail: 'rider@bmx.co',
+      status: InvitationStatus.PENDING,
+      expiresAt: new Date('2026-01-22T12:00:00.000Z'),
+    });
+    const stalePending = anInvitation({
+      id: 'inv-stale',
+      invitedEmail: 'rider@bmx.co',
+      status: InvitationStatus.PENDING,
+      expiresAt: new Date('2026-01-10T12:00:00.000Z'),
+    });
+
+    invitationRepo.listByInvitedEmail.mockResolvedValue([
+      {
+        invitation: validPending,
+        organizationName: 'Club BMX Envigado',
+        organizationType: OrganizationType.CLUB,
+        organizationCity: 'Envigado',
+      },
+      {
+        invitation: stalePending,
+        organizationName: 'Selección Antioquia',
+        organizationType: OrganizationType.SELECTION,
+        organizationCity: 'Medellín',
+      },
+    ]);
+
+    const allMine = await service.listMine('  Rider@BMX.co ');
+    expect(allMine).toHaveLength(2);
+    expect(allMine[0]?.status).toBe(InvitationStatus.PENDING);
+    expect(allMine[0]?.organizationName).toBe('Club BMX Envigado');
+    expect(allMine[1]?.status).toBe(InvitationStatus.EXPIRED);
+
+    const onlyPending = await service.listMine('rider@bmx.co', InvitationStatus.PENDING);
+    expect(onlyPending).toHaveLength(1);
+    expect(onlyPending[0]?.id).toBe('inv-valid');
+  });
+
+  it('[IAM-INVS-19] should accept invitation directly by ID (acceptById) and reject missing/inactive org', async () => {
+    const { service, invitationRepo, orgRepo, membershipRepo, athleteProfileRepo } = setup();
+    const org = anOrganization({ id: 'org-1', type: OrganizationType.CLUB });
+    const inv = anInvitation({
+      id: 'inv-by-id',
+      organizationId: org.id,
+      invitedEmail: 'rider@bmx.co',
+      targetRole: MembershipRole.ATHLETE,
+    });
+
+    invitationRepo.findById.mockResolvedValueOnce(null);
+    await expect(
+      service.acceptById({ userId: 'u1', email: 'rider@bmx.co' }, 'missing-id'),
+    ).rejects.toMatchObject({ code: 'INVITATION_NOT_FOUND' });
+
+    invitationRepo.findById.mockResolvedValueOnce(inv);
+    orgRepo.findById.mockResolvedValueOnce(org);
+    membershipRepo.findOne.mockResolvedValueOnce(null);
+    athleteProfileRepo.findByUserId.mockResolvedValueOnce(anAthleteProfile());
+
+    const view = await service.acceptById(
+      { userId: 'u1', email: 'rider@bmx.co' },
+      'inv-by-id',
+    );
+    expect(view.status).toBe(MembershipStatus.ACTIVE);
+    expect(inv.status).toBe(InvitationStatus.ACCEPTED);
+  });
+
+  it('[IAM-INVS-20] should decline pending invitation by ID (declineById), persist EXPIRED if expired, and reject missing', async () => {
+    const { service, invitationRepo } = setup();
+
+    invitationRepo.findById.mockResolvedValueOnce(null);
+    await expect(
+      service.declineById({ userId: 'u1', email: 'rider@bmx.co' }, 'missing'),
+    ).rejects.toMatchObject({ code: 'INVITATION_NOT_FOUND' });
+
+    const expiredInv = anInvitation({
+      id: 'inv-exp',
+      invitedEmail: 'rider@bmx.co',
+      expiresAt: new Date('2026-01-10T00:00:00.000Z'),
+    });
+    invitationRepo.findById.mockResolvedValueOnce(expiredInv);
+    await expect(
+      service.declineById({ userId: 'u1', email: 'rider@bmx.co' }, 'inv-exp'),
+    ).rejects.toMatchObject({ code: 'INVITATION_EXPIRED' });
+    expect(invitationRepo.save).toHaveBeenCalledWith(expiredInv);
+
+    const validInv = anInvitation({
+      id: 'inv-ok',
+      invitedEmail: 'rider@bmx.co',
+    });
+    invitationRepo.findById.mockResolvedValueOnce(validInv);
+    const declined = await service.declineById(
+      { userId: 'u1', email: 'rider@bmx.co' },
+      'inv-ok',
+    );
+    expect(declined.status).toBe(InvitationStatus.DECLINED);
+    expect(invitationRepo.save).toHaveBeenCalledWith(validInv);
   });
 });

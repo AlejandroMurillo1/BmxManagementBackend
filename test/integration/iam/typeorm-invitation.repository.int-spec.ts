@@ -81,4 +81,57 @@ describe('TypeOrmInvitationRepository (Integration)', () => {
     expect(pendingList).toHaveLength(1);
     expect(pendingList[0]?.id).toBe(pendingInv.id);
   });
+
+  it('[INT-IAMR-11] should list invitations by invited email joined with active organization metadata and persist DECLINED status', async () => {
+    const clock = new FixedClock('2026-01-15T12:00:00.000Z');
+    const creator = await insertUser(ds);
+    const club = await insertOrganization(ds, {
+      createdBy: creator.id,
+      name: 'Club BMX Envigado',
+      type: 'CLUB',
+      city: 'Envigado',
+    });
+    const selection = await insertOrganization(ds, {
+      createdBy: creator.id,
+      name: 'Selección Antioquia',
+      type: 'SELECTION',
+      city: 'Medellín',
+    });
+
+    const invClub = Invitation.create(
+      {
+        organizationId: club.id,
+        invitedEmail: 'rider@bmx.co',
+        targetRole: MembershipRole.ATHLETE,
+        tokenHash: '1'.repeat(64),
+        invitedBy: creator.id,
+        ttlDays: 7,
+      },
+      clock,
+    );
+    const invSel = Invitation.create(
+      {
+        organizationId: selection.id,
+        invitedEmail: 'rider@bmx.co',
+        targetRole: MembershipRole.ATHLETE,
+        tokenHash: '2'.repeat(64),
+        invitedBy: creator.id,
+        ttlDays: 7,
+      },
+      clock,
+    );
+    invSel.decline('rider@bmx.co', clock.now());
+
+    await repo.save(invClub);
+    await repo.save(invSel);
+
+    const allMine = await repo.listByInvitedEmail('  Rider@BMX.co ');
+    expect(allMine).toHaveLength(2);
+    const clubRow = allMine.find((r) => r.invitation.id === invClub.id);
+    const selRow = allMine.find((r) => r.invitation.id === invSel.id);
+    expect(clubRow?.organizationName).toBe('Club BMX Envigado');
+    expect(clubRow?.organizationType).toBe('CLUB');
+    expect(clubRow?.organizationCity).toBe('Envigado');
+    expect(selRow?.invitation.status).toBe(InvitationStatus.DECLINED);
+  });
 });

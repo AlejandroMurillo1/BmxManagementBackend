@@ -43,6 +43,11 @@ export const IamErrors = {
       'ALREADY_MEMBER',
       'User is already an active member of this organization with the requested role',
     ),
+  athleteAlreadyInClub: () =>
+    new ConflictError(
+      'ATHLETE_ALREADY_IN_CLUB',
+      'Athlete already has an active membership in another club',
+    ),
   membershipNotActive: () =>
     new ConflictError('MEMBERSHIP_NOT_ACTIVE', 'Organization membership is not active'),
   lastPresident: () =>
