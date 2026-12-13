@@ -10,6 +10,7 @@ import {
   ATHLETE_PROFILE_REPOSITORY,
   type AthleteProfileRepository,
 } from '../../domain/repositories/athlete-profile.repository.interface';
+import type { AthleteProfileSummary } from '../iam.facade.types';
 import type { AthleteProfileView } from '../views/athlete-profile.view';
 
 export interface CreateAthleteProfileForUserInput {
@@ -69,5 +70,27 @@ export class AthleteProfileService {
     profile.update(patch, this.clock);
     await this.athleteProfileRepo.save(profile);
     return profile.toSnapshot();
+  }
+
+  async findSummaryById(athleteProfileId: string): Promise<AthleteProfileSummary | null> {
+    const rows = await this.athleteProfileRepo.findByIds([athleteProfileId]);
+    return rows[0] ?? null;
+  }
+
+  async findSummaryByUserId(userId: string): Promise<AthleteProfileSummary | null> {
+    const profile = await this.athleteProfileRepo.findByUserId(userId);
+    if (!profile) {
+      return null;
+    }
+    return this.findSummaryById(profile.id);
+  }
+
+  async findSummariesByIds(
+    athleteProfileIds: readonly string[],
+  ): Promise<AthleteProfileSummary[]> {
+    if (athleteProfileIds.length === 0) {
+      return [];
+    }
+    return this.athleteProfileRepo.findByIds(athleteProfileIds);
   }
 }

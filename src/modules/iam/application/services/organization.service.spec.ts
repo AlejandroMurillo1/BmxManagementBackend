@@ -124,12 +124,25 @@ describe('OrganizationService', () => {
     expect(page.items).toHaveLength(1);
   });
 
-  it('[IAM-ORGS-06] should throw ORGANIZATION_NOT_FOUND when organization does not exist', async () => {
+  it('[IAM-ORGS-06] should throw ORGANIZATION_NOT_FOUND when organization does not exist and return null on findSummaryById', async () => {
     const { service, orgRepo } = setup();
-    orgRepo.findById.mockResolvedValue(null);
+    const org = anOrganization();
+    orgRepo.findById.mockResolvedValueOnce(null);
 
     await expect(service.getById('missing')).rejects.toMatchObject({
       code: 'ORGANIZATION_NOT_FOUND',
     });
+
+    orgRepo.findById.mockResolvedValueOnce(org);
+    await expect(service.findSummaryById(org.id)).resolves.toEqual({
+      id: org.id,
+      name: org.name,
+      type: org.type,
+      city: org.city,
+      isActive: org.isActive,
+    });
+
+    orgRepo.findById.mockResolvedValueOnce(null);
+    await expect(service.findSummaryById('missing')).resolves.toBeNull();
   });
 });

@@ -7,12 +7,14 @@ import { AppConfigService } from '../../config/app-config.service';
 import { IamFacade } from './application/iam.facade';
 import { INVITATION_TOKEN_SERVICE } from './application/ports/invitation-token.port';
 import { PASSWORD_HASHER } from './application/ports/password-hasher.port';
+import { AccessControlService } from './application/services/access-control.service';
 import { AthleteProfileService } from './application/services/athlete-profile.service';
 import { AuthTokenService } from './application/services/auth-token.service';
 import { AuthService } from './application/services/auth.service';
 import { InvitationService } from './application/services/invitation.service';
 import { MembershipService } from './application/services/membership.service';
 import { OrganizationService } from './application/services/organization.service';
+import { UserService } from './application/services/user.service';
 import { ATHLETE_PROFILE_REPOSITORY } from './domain/repositories/athlete-profile.repository.interface';
 import { INVITATION_REPOSITORY } from './domain/repositories/invitation.repository.interface';
 import { MEMBERSHIP_REPOSITORY } from './domain/repositories/membership.repository.interface';
@@ -70,10 +72,12 @@ import { OrgRoleGuard } from './presentation/guards/org-role.guard';
     { provide: AthleteReadScopeService, useClass: AthleteReadScopeService },
     AuthTokenService,
     AuthService,
+    UserService,
     AthleteProfileService,
     OrganizationService,
     InvitationService,
     MembershipService,
+    AccessControlService,
     IamFacade,
     JwtStrategy,
     OrgRoleGuard,
