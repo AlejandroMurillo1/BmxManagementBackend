@@ -92,4 +92,34 @@ describe('AthleteProfileService', () => {
     });
     expect(repo.save).not.toHaveBeenCalled();
   });
+
+  it('should resolve summary queries findSummaryById, findSummaryByUserId and short-circuit findSummariesByIds([])', async () => {
+    const { service, repo } = setup();
+    const profile = anAthleteProfile({ userId });
+    const summaryRow = {
+      id: profile.id,
+      userId,
+      firstName: 'Mariana',
+      lastName: 'Pajon',
+      birthDate: profile.birthDate,
+      gender: Gender.FEMALE,
+      category: profile.category,
+    };
+
+    await expect(service.findSummariesByIds([])).resolves.toEqual([]);
+    expect(repo.findByIds).not.toHaveBeenCalled();
+
+    repo.findByIds.mockResolvedValueOnce([summaryRow]);
+    await expect(service.findSummaryById(profile.id)).resolves.toEqual(summaryRow);
+
+    repo.findByIds.mockResolvedValueOnce([]);
+    await expect(service.findSummaryById('missing')).resolves.toBeNull();
+
+    repo.findByUserId.mockResolvedValueOnce(profile);
+    repo.findByIds.mockResolvedValueOnce([summaryRow]);
+    await expect(service.findSummaryByUserId(userId)).resolves.toEqual(summaryRow);
+
+    repo.findByUserId.mockResolvedValueOnce(null);
+    await expect(service.findSummaryByUserId('missing')).resolves.toBeNull();
+  });
 });

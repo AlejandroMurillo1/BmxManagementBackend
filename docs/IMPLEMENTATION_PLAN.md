@@ -112,7 +112,7 @@ src/modules/<modulo>/
 1. **Cero `any`** (lint `error` + `module-boundaries.spec.ts`). Usar `unknown` + narrowing.
 2. **Imports cross-módulo** solo vía `../../<otro-modulo>` (resuelve `index.ts`) o `../../<otro-modulo>/index`. Prohibido `../../<otro>/domain|application|infrastructure|presentation/...`.
 3. `domain/` no importa `@nestjs/*`, `typeorm`, `express`, `class-validator`, `class-transformer`, ni carpetas `application|infrastructure|presentation`.
-4. `application/` no importa `infrastructure/` (excepto el `*.module.ts` que cablea providers).
+4. `application/` no importa `infrastructure/` (excepto el `*.module.ts` que cablea providers). Además, toda `XxxFacade` (`*.facade.ts`) actúa exclusivamente como punto de entrada público que delega en Application Services (`application/services/*.service.ts`); tiene **prohibido** inyectar o importar repositorios, entidades de dominio o servicios de dominio directamente (`ARCH-09`).
 5. Entidades ORM: referencias cross-contexto como **columna UUID escalar** (`@Column({ name: 'athlete_id', type: 'uuid' })`), nunca `@ManyToOne` hacia entidades de otro módulo. Toda propiedad de relación intra-módulo se tipa con `Relation<X>` (de `typeorm`) para evitar TDZ con SWC.
 6. Nombres de columnas explícitos en snake_case: `@Column({ name: 'first_name' })`. Sin `NamingStrategy`.
 7. Columnas `NUMERIC` usan `NumericTransformer` (`src/shared/infrastructure/typeorm/numeric.transformer.ts`) → `number | null` en TS.

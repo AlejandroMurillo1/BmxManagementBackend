@@ -16,6 +16,7 @@ import {
   ORGANIZATION_REPOSITORY,
   type OrganizationRepository,
 } from '../../domain/repositories/organization.repository.interface';
+import type { OrganizationSummary } from '../iam.facade.types';
 import type { MemberView } from '../views/membership.view';
 import type { OrganizationView, UserOrganizationView } from '../views/organization.view';
 
@@ -79,6 +80,20 @@ export class OrganizationService {
       throw IamErrors.organizationNotFound();
     }
     return org.toSnapshot();
+  }
+
+  async findSummaryById(organizationId: string): Promise<OrganizationSummary | null> {
+    const org = await this.orgRepo.findById(organizationId);
+    if (!org) {
+      return null;
+    }
+    return {
+      id: org.id,
+      name: org.name,
+      type: org.type,
+      city: org.city,
+      isActive: org.isActive,
+    };
   }
 
   async listMembers(

@@ -21,19 +21,31 @@ const FORBIDDEN_DOMAIN_PACKAGES = new Set([
   'class-transformer',
 ]);
 
-function extractImports(line: string): string[] {
-  const results: string[] = [];
-  const staticImport = /\b(?:import|export)\b[^'"]*?\bfrom\s*['"]([^'"]+)['"]/g;
-  const sideEffectImport = /^\s*import\s*['"]([^'"]+)['"]/g;
+interface ExtractedImport {
+  specifier: string;
+  line: number;
+}
+
+function lineNumberAt(content: string, index: number): number {
+  return content.slice(0, index).split(/\r?\n/).length;
+}
+
+function extractImportsFromContent(content: string): ExtractedImport[] {
+  const results: ExtractedImport[] = [];
+  const staticImport = /\b(?:import|export)\b[\s\S]*?\bfrom\s*['"]([^'"]+)['"]/g;
+  const sideEffectImport = /(?:^|\n)\s*import\s*['"]([^'"]+)['"]/g;
   const dynamicOrRequire = /\b(?:import|require)\s*\(\s*['"]([^'"]+)['"]\s*\)/g;
 
   for (const regex of [staticImport, sideEffectImport, dynamicOrRequire]) {
-    let match: RegExpExecArray | null = regex.exec(line);
+    let match: RegExpExecArray | null = regex.exec(content);
     while (match !== null) {
       if (match[1]) {
-        results.push(match[1]);
+        results.push({
+          specifier: match[1],
+          line: lineNumberAt(content, match.index),
+        });
       }
-      match = regex.exec(line);
+      match = regex.exec(content);
     }
   }
   return results;
@@ -113,85 +125,103 @@ export function findArchitectureViolations(
           message: 'TypeORM "synchronize: true" is strictly forbidden',
         });
       }
+    });
 
-      const imports = extractImports(rawLine);
-      for (const spec of imports) {
-        const resolved = resolveRelativeTarget(rel, spec);
+    const imports = extractImportsFromContent(file.content);
+    for (const { specifier: spec, line: lineNumber } of imports) {
+      const resolved = resolveRelativeTarget(rel, spec);
 
-        // ARCH-06: Non-spec files must never import testing helpers
-        if (!isSpec && (spec.includes('/testing/') || spec.endsWith('/testing'))) {
+      // ARCH-06: Non-spec files must never import testing helpers
+      if (!isSpec && (spec.includes('/testing/') || spec.endsWith('/testing'))) {
+        violations.push({
+          rule: 'ARCH-06',
+          file: rel,
+          line: lineNumber,
+          message: `Production file cannot import testing utilities ("${spec}")`,
+        });
+      }
+
+      // ARCH-01: Cross-module deep imports forbidden (only barrel index allowed)
+      const targetModuleMatch =
+        resolved !== null ? /^src\/modules\/([^/]+)(?:\/(.+))?$/.exec(resolved) : null;
+      if (targetModuleMatch) {
+        const targetModule = targetModuleMatch[1];
+        const subPath = targetModuleMatch[2];
+        if (
+          targetModule &&
+          targetModule !== currentModule &&
+          subPath !== undefined &&
+          subPath !== 'index' &&
+          subPath !== 'index.ts'
+        ) {
           violations.push({
-            rule: 'ARCH-06',
+            rule: 'ARCH-01',
             file: rel,
             line: lineNumber,
-            message: `Production file cannot import testing utilities ("${spec}")`,
+            message: `Cross-module deep import into "${targetModule}/${subPath}" is forbidden; import from module root barrel only`,
           });
         }
+      }
 
-        // ARCH-01: Cross-module deep imports forbidden (only barrel index allowed)
-        const targetModuleMatch =
-          resolved !== null ? /^src\/modules\/([^/]+)(?:\/(.+))?$/.exec(resolved) : null;
-        if (targetModuleMatch) {
-          const targetModule = targetModuleMatch[1];
-          const subPath = targetModuleMatch[2];
-          if (
-            targetModule &&
-            targetModule !== currentModule &&
-            subPath !== undefined &&
-            subPath !== 'index' &&
-            subPath !== 'index.ts'
-          ) {
-            violations.push({
-              rule: 'ARCH-01',
-              file: rel,
-              line: lineNumber,
-              message: `Cross-module deep import into "${targetModule}/${subPath}" is forbidden; import from module root barrel only`,
-            });
-          }
+      // ARCH-02: Domain layer purity
+      if (isDomainFile && !isSpec) {
+        const pkgRoot = spec.startsWith('@') ? spec.split('/')[0] : spec.split('/')[0];
+        if (pkgRoot && FORBIDDEN_DOMAIN_PACKAGES.has(pkgRoot)) {
+          violations.push({
+            rule: 'ARCH-02',
+            file: rel,
+            line: lineNumber,
+            message: `Domain layer cannot import framework package "${spec}"`,
+          });
         }
-
-        // ARCH-02: Domain layer purity
-        if (isDomainFile && !isSpec) {
-          const pkgRoot = spec.startsWith('@') ? spec.split('/')[0] : spec.split('/')[0];
-          if (pkgRoot && FORBIDDEN_DOMAIN_PACKAGES.has(pkgRoot)) {
-            violations.push({
-              rule: 'ARCH-02',
-              file: rel,
-              line: lineNumber,
-              message: `Domain layer cannot import framework package "${spec}"`,
-            });
-          }
-          if (
-            resolved !== null &&
-            currentModule !== null &&
-            new RegExp(
-              `^src/modules/${currentModule}/(application|infrastructure|presentation)(/|$)`,
-            ).test(resolved)
-          ) {
-            violations.push({
-              rule: 'ARCH-02',
-              file: rel,
-              line: lineNumber,
-              message: `Domain layer cannot depend on outer layer "${spec}"`,
-            });
-          }
-        }
-
-        // ARCH-03: Application layer cannot import infrastructure
-        if (isApplicationFile && !isSpec && resolved !== null && currentModule !== null) {
-          if (
-            new RegExp(`^src/modules/${currentModule}/infrastructure(/|$)`).test(resolved)
-          ) {
-            violations.push({
-              rule: 'ARCH-03',
-              file: rel,
-              line: lineNumber,
-              message: `Application layer cannot import infrastructure directly ("${spec}")`,
-            });
-          }
+        if (
+          resolved !== null &&
+          currentModule !== null &&
+          new RegExp(
+            `^src/modules/${currentModule}/(application|infrastructure|presentation)(/|$)`,
+          ).test(resolved)
+        ) {
+          violations.push({
+            rule: 'ARCH-02',
+            file: rel,
+            line: lineNumber,
+            message: `Domain layer cannot depend on outer layer "${spec}"`,
+          });
         }
       }
-    });
+
+      // ARCH-03: Application layer cannot import infrastructure
+      if (isApplicationFile && !isSpec && resolved !== null && currentModule !== null) {
+        if (
+          new RegExp(`^src/modules/${currentModule}/infrastructure(/|$)`).test(resolved)
+        ) {
+          violations.push({
+            rule: 'ARCH-03',
+            file: rel,
+            line: lineNumber,
+            message: `Application layer cannot import infrastructure directly ("${spec}")`,
+          });
+        }
+      }
+
+      // ARCH-09: Module Facades must delegate to Application Services (never import repositories, domain entities or domain services directly)
+      const isFacadeFile =
+        !isSpec && currentModule !== null && rel.endsWith('.facade.ts');
+      if (isFacadeFile && resolved !== null && currentModule !== null) {
+        if (
+          new RegExp(
+            `^src/modules/${currentModule}/domain/(repositories|entities|services)(/|$)`,
+          ).test(resolved)
+        ) {
+          violations.push({
+            rule: 'ARCH-09',
+            file: rel,
+            line: lineNumber,
+            message: `Facade must delegate to Application Services and cannot import domain repositories/entities/services directly ("${spec}")`,
+          });
+        }
+      }
+    }
 
     // ARCH-05: Bounded Context *.module.ts exports rule
     if (
@@ -368,6 +398,25 @@ describe('Modular Monolith Architecture Boundaries', () => {
     expect(violations).toEqual([
       expect.objectContaining({ rule: 'ARCH-07', line: 1 }),
     ]);
+  });
+
+  it('[ARCH-09] should detect Facade files importing domain repositories, entities or domain services directly instead of Application Services', () => {
+    const violations = findArchitectureViolations([
+      {
+        relativePath: 'src/modules/iam/application/iam.facade.ts',
+        content: [
+          `import { USER_REPOSITORY } from '../domain/repositories/user.repository.interface';`,
+          `import { RolePolicyService } from '../domain/services/role-policy.service';`,
+          `import { User } from '../domain/entities/user.entity';`,
+        ].join('\n'),
+      },
+      {
+        relativePath: 'src/modules/equipment/application/equipment.facade.ts',
+        content: `import { BikeSetupService } from './services/bike-setup.service';`,
+      },
+    ]);
+
+    expect(violations.filter((v) => v.rule === 'ARCH-09')).toHaveLength(3);
   });
 
   it('[ARCH-08] should report ZERO architecture violations across the entire src/ codebase', () => {
