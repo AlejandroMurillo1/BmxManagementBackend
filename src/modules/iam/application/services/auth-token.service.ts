@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { AppConfigService } from '../../../../config/app-config.service';
@@ -29,6 +30,7 @@ export class AuthTokenService {
         sub: input.userId,
         email: input.email,
         typ: 'access',
+        jti: randomUUID(),
       },
       {
         secret: this.config.jwt.accessSecret,
@@ -42,6 +44,7 @@ export class AuthTokenService {
       {
         sub: userId,
         typ: 'refresh',
+        jti: randomUUID(),
       },
       {
         secret: this.config.jwt.refreshSecret,

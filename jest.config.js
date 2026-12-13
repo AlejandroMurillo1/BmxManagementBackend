@@ -26,6 +26,9 @@ const config = {
   transform: {
     '^.+\\.m?(t|j)s$': ['@swc/jest', swcConfig],
   },
+  moduleNameMapper: {
+    '^(\\.{1,2}/.*)\\.js$': '$1',
+  },
   transformIgnorePatterns: [],
   collectCoverageFrom: [
     'src/**/*.ts',

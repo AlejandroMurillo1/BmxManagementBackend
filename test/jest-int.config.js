@@ -25,6 +25,9 @@ const config = {
   transform: {
     '^.+\\.m?(t|j)s$': ['@swc/jest', swcConfig],
   },
+  moduleNameMapper: {
+    '^(\\.{1,2}/.*)\\.js$': '$1',
+  },
   transformIgnorePatterns: [],
   setupFiles: ['<rootDir>/test/setup/load-env.ts'],
   globalSetup: '<rootDir>/test/setup/global-setup.ts',
