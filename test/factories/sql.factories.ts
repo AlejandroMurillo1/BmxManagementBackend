@@ -142,3 +142,85 @@ export async function insertInvitation(
   );
   return { id, token };
 }
+
+export async function insertTireSpec(
+  ds: DataSource,
+  overrides: Partial<{
+    id: string;
+    brand: string;
+    model: string;
+    sizeLabel: string;
+    effectiveCircumferenceMm: number;
+    effectiveDiameterIn: number;
+    isSystemDefault: boolean;
+  }> = {},
+): Promise<{ id: string }> {
+  const id = overrides.id ?? randomUUID();
+  await ds.query(
+    `INSERT INTO equipment.tire_specs (
+       id, brand, model, size_label, effective_circumference_mm, effective_diameter_in, is_system_default
+     ) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+    [
+      id,
+      overrides.brand ?? `Brand-${id.slice(0, 6)}`,
+      overrides.model ?? `Model-${id.slice(0, 6)}`,
+      overrides.sizeLabel ?? '20 x 1.75',
+      overrides.effectiveCircumferenceMm ?? 1554.77,
+      overrides.effectiveDiameterIn ?? 19.48,
+      overrides.isSystemDefault ?? false,
+    ],
+  );
+  return { id };
+}
+
+export async function insertBikeSetup(
+  ds: DataSource,
+  overrides: {
+    id?: string;
+    athleteId: string;
+    name?: string;
+    wheelClass?: string;
+    frame?: string | null;
+    frameSize?: string | null;
+    handlebar?: string | null;
+    handlebarRiseIn?: number | null;
+    crankLengthMm?: number;
+    chainringTeeth?: number;
+    rearCogTeeth?: number;
+    rearTireId?: string;
+    frontTireId?: string | null;
+    defaultPsiFront?: number | null;
+    defaultPsiRear?: number | null;
+    isPrimary?: boolean;
+    isActive?: boolean;
+  },
+): Promise<{ id: string }> {
+  const id = overrides.id ?? randomUUID();
+  await ds.query(
+    `INSERT INTO equipment.bike_setups (
+       id, athlete_id, name, wheel_class, frame, frame_size, handlebar, handlebar_rise_in,
+       crank_length_mm, chainring_teeth, rear_cog_teeth, rear_tire_id, front_tire_id,
+       default_psi_front, default_psi_rear, is_primary, is_active
+     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)`,
+    [
+      id,
+      overrides.athleteId,
+      overrides.name ?? 'Meybo Race Bike',
+      overrides.wheelClass ?? 'CLASS_20',
+      overrides.frame ?? null,
+      overrides.frameSize ?? null,
+      overrides.handlebar ?? null,
+      overrides.handlebarRiseIn ?? null,
+      overrides.crankLengthMm ?? 175,
+      overrides.chainringTeeth ?? 44,
+      overrides.rearCogTeeth ?? 16,
+      overrides.rearTireId ?? '10000000-0000-4000-8000-000000000006',
+      overrides.frontTireId ?? null,
+      overrides.defaultPsiFront ?? null,
+      overrides.defaultPsiRear ?? null,
+      overrides.isPrimary ?? false,
+      overrides.isActive ?? true,
+    ],
+  );
+  return { id };
+}
