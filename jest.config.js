@@ -66,6 +66,12 @@ const config = {
       functions: 90,
       lines: 90,
     },
+    './src/modules/equipment/': {
+      statements: 90,
+      branches: 90,
+      functions: 90,
+      lines: 90,
+    },
   },
   coverageDirectory: './coverage',
   testEnvironment: 'node',
