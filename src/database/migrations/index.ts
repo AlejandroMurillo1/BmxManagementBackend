@@ -4,6 +4,7 @@ import { CreateIamTables1765000100000 } from './1765000100000-CreateIamTables';
 import { AddInvitationInboxSupport1765000150000 } from './1765000150000-AddInvitationInboxSupport';
 import { CreateEquipmentTables1765000200000 } from './1765000200000-CreateEquipmentTables';
 import { SeedTireSpecs1765000200100 } from './1765000200100-SeedTireSpecs';
+import { CreateTrainingTables1765000300000 } from './1765000300000-CreateTrainingTables';
 
 export const ALL_MIGRATIONS: Array<new () => MigrationInterface> = [
   CreateSchemas1765000000000,
@@ -11,4 +12,5 @@ export const ALL_MIGRATIONS: Array<new () => MigrationInterface> = [
   AddInvitationInboxSupport1765000150000,
   CreateEquipmentTables1765000200000,
   SeedTireSpecs1765000200100,
+  CreateTrainingTables1765000300000,
 ];

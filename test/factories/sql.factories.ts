@@ -224,3 +224,113 @@ export async function insertBikeSetup(
   );
   return { id };
 }
+
+export async function insertTrainingCycle(
+  ds: DataSource,
+  overrides: {
+    id?: string;
+    organizationId?: string | null;
+    name?: string;
+    startDate?: string;
+    endDate?: string;
+    notes?: string | null;
+    createdBy: string;
+  },
+): Promise<{ id: string }> {
+  const id = overrides.id ?? randomUUID();
+  await ds.query(
+    `INSERT INTO training.training_cycles (
+       id, organization_id, name, start_date, end_date, notes, created_by
+     ) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+    [
+      id,
+      overrides.organizationId ?? null,
+      overrides.name ?? 'Macrociclo BMX',
+      overrides.startDate ?? '2026-03-01',
+      overrides.endDate ?? '2026-06-30',
+      overrides.notes ?? null,
+      overrides.createdBy,
+    ],
+  );
+  return { id };
+}
+
+export async function insertTrainingSession(
+  ds: DataSource,
+  overrides: {
+    id?: string;
+    organizationId?: string | null;
+    cycleId?: string | null;
+    trackId?: string | null;
+    title?: string;
+    sessionType?: string;
+    scheduledAt?: Date;
+    durationMinutes?: number | null;
+    visibility?: string;
+    status?: string;
+    planNotes?: string | null;
+    coachSummary?: string | null;
+    createdBy: string;
+  },
+): Promise<{ id: string }> {
+  const id = overrides.id ?? randomUUID();
+  const organizationId = overrides.organizationId ?? null;
+  const defaultVisibility = organizationId !== null ? 'ORGANIZATION' : 'PRIVATE';
+  await ds.query(
+    `INSERT INTO training.training_sessions (
+       id, organization_id, cycle_id, track_id, title, session_type, scheduled_at,
+       duration_minutes, visibility, status, plan_notes, coach_summary, created_by
+     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
+    [
+      id,
+      organizationId,
+      overrides.cycleId ?? null,
+      overrides.trackId ?? null,
+      overrides.title ?? 'Sesión Partidor',
+      overrides.sessionType ?? 'GATE_START',
+      overrides.scheduledAt ?? new Date('2026-03-15T15:00:00.000Z'),
+      overrides.durationMinutes !== undefined ? overrides.durationMinutes : 60,
+      overrides.visibility ?? defaultVisibility,
+      overrides.status ?? 'SCHEDULED',
+      overrides.planNotes ?? null,
+      overrides.coachSummary ?? null,
+      overrides.createdBy,
+    ],
+  );
+  return { id };
+}
+
+export async function insertSessionAttendance(
+  ds: DataSource,
+  overrides: {
+    id?: string;
+    sessionId: string;
+    athleteId: string;
+    rsvpStatus?: string;
+    rsvpAt?: Date | null;
+    actualStatus?: string | null;
+    rpeFatigue?: number | null;
+    athleteNotes?: string | null;
+    confirmedBy?: string | null;
+  },
+): Promise<{ id: string }> {
+  const id = overrides.id ?? randomUUID();
+  await ds.query(
+    `INSERT INTO training.session_attendances (
+       id, session_id, athlete_id, rsvp_status, rsvp_at, actual_status,
+       rpe_fatigue, athlete_notes, confirmed_by
+     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+    [
+      id,
+      overrides.sessionId,
+      overrides.athleteId,
+      overrides.rsvpStatus ?? 'PENDING',
+      overrides.rsvpAt ?? null,
+      overrides.actualStatus ?? null,
+      overrides.rpeFatigue ?? null,
+      overrides.athleteNotes ?? null,
+      overrides.confirmedBy ?? null,
+    ],
+  );
+  return { id };
+}
