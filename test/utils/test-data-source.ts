@@ -1,6 +1,7 @@
 import { DataSource } from 'typeorm';
 import { parseEnv } from '../../src/config/env.schema';
 import { ALL_MIGRATIONS } from '../../src/database/migrations';
+import { EQUIPMENT_ORM_ENTITIES } from '../../src/modules/equipment/infrastructure/persistence/entities';
 import { IAM_ORM_ENTITIES } from '../../src/modules/iam/infrastructure/persistence/entities';
 
 export function createTestDataSource(): DataSource {
@@ -12,7 +13,7 @@ export function createTestDataSource(): DataSource {
     username: env.DATABASE_USER,
     password: env.DATABASE_PASSWORD,
     database: env.DATABASE_NAME,
-    entities: [...IAM_ORM_ENTITIES],
+    entities: [...IAM_ORM_ENTITIES, ...EQUIPMENT_ORM_ENTITIES],
     migrations: ALL_MIGRATIONS,
     migrationsTableName: 'typeorm_migrations',
     synchronize: false,
