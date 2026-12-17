@@ -42,7 +42,7 @@ describe('TrainingCycleService', () => {
     const { service, cycleRepo, iamFacade } = setup();
     iamFacade.isStaffOf.mockResolvedValue(true);
 
-    const view = await service.create(coachActor, {
+    const view = await service.createCycle(coachActor, {
       organizationId: orgId,
       name: 'Macrociclo Copa Nacional',
       startDate: '2026-03-01',
@@ -61,7 +61,7 @@ describe('TrainingCycleService', () => {
     iamFacade.isStaffOf.mockResolvedValue(false);
 
     await expect(
-      service.create(athleteActor, {
+      service.createCycle(athleteActor, {
         organizationId: orgId,
         name: 'Ciclo No Autorizado',
         startDate: '2026-03-01',
@@ -75,14 +75,14 @@ describe('TrainingCycleService', () => {
     const { service, cycleRepo } = setup();
 
     await expect(
-      service.create(coachActor, {
+      service.createCycle(coachActor, {
         name: 'Ciclo Personal Sin Perfil',
         startDate: '2026-03-01',
         endDate: '2026-03-31',
       }),
     ).rejects.toMatchObject({ code: 'ATHLETE_PROFILE_REQUIRED' });
 
-    const view = await service.create(athleteActor, {
+    const view = await service.createCycle(athleteActor, {
       name: 'Mesociclo Autónomo',
       startDate: '2026-03-01',
       endDate: '2026-03-31',
@@ -103,17 +103,17 @@ describe('TrainingCycleService', () => {
 
     iamFacade.getActiveRoles.mockResolvedValueOnce([MembershipRole.ATHLETE]);
     cycleRepo.listByOrganization.mockResolvedValueOnce([orgCycle]);
-    const orgList = await service.list(athleteActor, orgId);
+    const orgList = await service.listCycles(athleteActor, orgId);
     expect(orgList).toHaveLength(1);
     expect(orgList[0]?.id).toBe(orgCycle.id);
 
     iamFacade.getActiveRoles.mockResolvedValueOnce([]);
-    await expect(service.list(athleteActor, orgId)).rejects.toMatchObject({
+    await expect(service.listCycles(athleteActor, orgId)).rejects.toMatchObject({
       code: 'INSUFFICIENT_ORG_ROLE',
     });
 
     cycleRepo.listPersonal.mockResolvedValueOnce([personalCycle]);
-    const personalList = await service.list(athleteActor);
+    const personalList = await service.listCycles(athleteActor);
     expect(cycleRepo.listPersonal).toHaveBeenCalledWith(athleteActor.userId);
     expect(personalList).toHaveLength(1);
   });
@@ -123,7 +123,7 @@ describe('TrainingCycleService', () => {
 
     cycleRepo.findById.mockResolvedValueOnce(null);
     await expect(
-      service.update(athleteActor, 'missing', { name: 'X' }),
+      service.updateCycle(athleteActor, 'missing', { name: 'X' }),
     ).rejects.toMatchObject({ code: 'TRAINING_CYCLE_NOT_FOUND' });
 
     // Foreign personal cycle -> 404 anti-enumeration
@@ -131,7 +131,7 @@ describe('TrainingCycleService', () => {
       aTrainingCycle({ organizationId: null, createdBy: 'another-user' }),
     );
     await expect(
-      service.update(athleteActor, 'cyc-foreign', { name: 'X' }),
+      service.updateCycle(athleteActor, 'cyc-foreign', { name: 'X' }),
     ).rejects.toMatchObject({ code: 'TRAINING_CYCLE_NOT_FOUND' });
 
     // Owned personal cycle -> 200 OK
@@ -140,7 +140,7 @@ describe('TrainingCycleService', () => {
       createdBy: athleteActor.userId,
     });
     cycleRepo.findById.mockResolvedValueOnce(myCycle);
-    const updatedPersonal = await service.update(athleteActor, myCycle.id, {
+    const updatedPersonal = await service.updateCycle(athleteActor, myCycle.id, {
       name: 'Renombrado Personal',
     });
     expect(updatedPersonal.name).toBe('Renombrado Personal');
@@ -150,13 +150,13 @@ describe('TrainingCycleService', () => {
     cycleRepo.findById.mockResolvedValueOnce(orgCycle);
     iamFacade.isStaffOf.mockResolvedValueOnce(false);
     await expect(
-      service.update(athleteActor, orgCycle.id, { name: 'X' }),
+      service.updateCycle(athleteActor, orgCycle.id, { name: 'X' }),
     ).rejects.toMatchObject({ code: 'SESSION_MANAGEMENT_DENIED' });
 
     // Org cycle by staff -> 200 OK
     cycleRepo.findById.mockResolvedValueOnce(orgCycle);
     iamFacade.isStaffOf.mockResolvedValueOnce(true);
-    const updatedOrg = await service.update(coachActor, orgCycle.id, {
+    const updatedOrg = await service.updateCycle(coachActor, orgCycle.id, {
       name: 'Renombrado Org',
     });
     expect(updatedOrg.name).toBe('Renombrado Org');

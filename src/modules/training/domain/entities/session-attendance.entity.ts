@@ -120,7 +120,7 @@ export class SessionAttendance {
     return new Date(this.props.updatedAt.getTime());
   }
 
-  rsvp(status: RsvpStatus.GOING | RsvpStatus.NOT_GOING, clock: Clock): void {
+  recordRsvp(status: RsvpStatus.GOING | RsvpStatus.NOT_GOING, clock: Clock): void {
     const now = clock.now();
     this.props = {
       ...this.props,
@@ -130,7 +130,7 @@ export class SessionAttendance {
     };
   }
 
-  confirm(
+  confirmActualAttendance(
     actualStatus: ActualAttendanceStatus,
     confirmedByUserId: string,
     clock: Clock,
@@ -151,7 +151,7 @@ export class SessionAttendance {
     };
   }
 
-  reportFatigue(
+  recordPerceivedFatigue(
     rpeFatigue: number,
     athleteNotes: string | null,
     clock: Clock,

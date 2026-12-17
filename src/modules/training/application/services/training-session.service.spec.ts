@@ -98,7 +98,7 @@ describe('TrainingSessionService', () => {
     iamFacade.isStaffOf.mockResolvedValue(true);
     iamFacade.listActiveAthleteProfileIds.mockResolvedValue(['ath-1', 'ath-2', 'ath-3']);
 
-    const detail = await service.create(coachActor, {
+    const detail = await service.createSession(coachActor, {
       organizationId: orgId,
       title: 'Partidor Club',
       sessionType: SessionType.GATE_START,
@@ -121,7 +121,7 @@ describe('TrainingSessionService', () => {
     iamFacade.isStaffOf.mockResolvedValue(true);
     iamFacade.listActiveAthleteProfileIds.mockResolvedValue([]);
 
-    const detail = await service.create(coachActor, {
+    const detail = await service.createSession(coachActor, {
       organizationId: orgId,
       title: 'Sesión Vacía',
       sessionType: SessionType.TRACK,
@@ -138,7 +138,7 @@ describe('TrainingSessionService', () => {
     iamFacade.isStaffOf.mockResolvedValue(false);
 
     await expect(
-      service.create(athleteActor, {
+      service.createSession(athleteActor, {
         organizationId: orgId,
         title: 'No Permitida',
         sessionType: SessionType.TRACK,
@@ -152,7 +152,7 @@ describe('TrainingSessionService', () => {
 
     // TR-SS-05: autonomous with ORGANIZATION visibility
     await expect(
-      service.create(athleteActor, {
+      service.createSession(athleteActor, {
         title: 'Bad Auto',
         sessionType: SessionType.SPRINTS,
         scheduledAt,
@@ -162,7 +162,7 @@ describe('TrainingSessionService', () => {
 
     // TR-SS-06: autonomous without athleteProfile
     await expect(
-      service.create(coachActor, {
+      service.createSession(coachActor, {
         title: 'No Profile Auto',
         sessionType: SessionType.SPRINTS,
         scheduledAt,
@@ -170,7 +170,7 @@ describe('TrainingSessionService', () => {
     ).rejects.toMatchObject({ code: 'ATHLETE_PROFILE_REQUIRED' });
 
     // TR-SS-04: valid autonomous session
-    const detail = await service.create(athleteActor, {
+    const detail = await service.createSession(athleteActor, {
       title: 'Sprints Autónomos',
       sessionType: SessionType.SPRINTS,
       scheduledAt,
@@ -199,7 +199,7 @@ describe('TrainingSessionService', () => {
     // TR-SS-08: missing cycle
     cycleRepo.findById.mockResolvedValueOnce(null);
     await expect(
-      service.create(coachActor, {
+      service.createSession(coachActor, {
         organizationId: orgId,
         cycleId: 'missing-cycle',
         title: 'With Missing Cycle',
@@ -213,7 +213,7 @@ describe('TrainingSessionService', () => {
       aTrainingCycle({ organizationId: 'other-org' }),
     );
     await expect(
-      service.create(coachActor, {
+      service.createSession(coachActor, {
         organizationId: orgId,
         cycleId: 'other-org-cycle',
         title: 'Cross Org Cycle',
@@ -225,7 +225,7 @@ describe('TrainingSessionService', () => {
     // TR-SS-07b: autonomous session referencing an org cycle
     cycleRepo.findById.mockResolvedValueOnce(aTrainingCycle({ organizationId: orgId }));
     await expect(
-      service.create(athleteActor, {
+      service.createSession(athleteActor, {
         cycleId: 'org-cycle',
         title: 'Auto With Org Cycle',
         sessionType: SessionType.SPRINTS,
@@ -238,7 +238,7 @@ describe('TrainingSessionService', () => {
       aTrainingCycle({ organizationId: null, createdBy: 'other-user' }),
     );
     await expect(
-      service.create(athleteActor, {
+      service.createSession(athleteActor, {
         cycleId: 'foreign-personal-cycle',
         title: 'Auto With Foreign Personal Cycle',
         sessionType: SessionType.SPRINTS,
@@ -274,7 +274,7 @@ describe('TrainingSessionService', () => {
     sessionRepo.findById.mockResolvedValueOnce(session);
     iamFacade.getActiveRoles.mockResolvedValueOnce([MembershipRole.COACH]);
     attendanceRepo.listBySession.mockResolvedValueOnce([att1, att2]);
-    const staffDetail = await service.getById(coachActor, session.id);
+    const staffDetail = await service.getSessionDetailById(coachActor, session.id);
     expect(staffDetail.attendances).toHaveLength(2);
     expect(staffDetail.attendances.map((a) => a.srpe)).toEqual([420, 480]);
 
@@ -282,21 +282,21 @@ describe('TrainingSessionService', () => {
     sessionRepo.findById.mockResolvedValueOnce(session);
     iamFacade.getActiveRoles.mockResolvedValueOnce([MembershipRole.ATHLETE]);
     attendanceRepo.listBySession.mockResolvedValueOnce([att1, att2]);
-    const athleteDetail = await service.getById(athleteActor, session.id);
+    const athleteDetail = await service.getSessionDetailById(athleteActor, session.id);
     expect(athleteDetail.attendances).toHaveLength(1);
     expect(athleteDetail.attendances[0]?.athleteId).toBe(athleteActor.athleteProfileId);
     expect(athleteDetail.attendances[0]?.srpe).toBe(420);
 
     // TR-SS-11: missing or non-member -> 404 TRAINING_SESSION_NOT_FOUND
     sessionRepo.findById.mockResolvedValueOnce(null);
-    await expect(service.getById(athleteActor, 'missing')).rejects.toMatchObject({
+    await expect(service.getSessionDetailById(athleteActor, 'missing')).rejects.toMatchObject({
       code: 'TRAINING_SESSION_NOT_FOUND',
     });
 
     sessionRepo.findById.mockResolvedValueOnce(session);
     iamFacade.getActiveRoles.mockResolvedValueOnce([]);
     attendanceRepo.listBySession.mockResolvedValueOnce([att1]);
-    await expect(service.getById(athleteActor, session.id)).rejects.toMatchObject({
+    await expect(service.getSessionDetailById(athleteActor, session.id)).rejects.toMatchObject({
       code: 'TRAINING_SESSION_NOT_FOUND',
     });
   });
@@ -312,14 +312,14 @@ describe('TrainingSessionService', () => {
     sessionRepo.findById.mockResolvedValueOnce(orgSession);
     iamFacade.getActiveRoles.mockResolvedValueOnce([MembershipRole.ATHLETE]);
     await expect(
-      service.changeStatus(athleteActor, orgSession.id, SessionStatus.IN_PROGRESS),
+      service.changeSessionStatus(athleteActor, orgSession.id, SessionStatus.IN_PROGRESS),
     ).rejects.toMatchObject({ code: 'SESSION_MANAGEMENT_DENIED' });
 
     // Non-member gets 404 anti-enumeration
     sessionRepo.findById.mockResolvedValueOnce(orgSession);
     iamFacade.getActiveRoles.mockResolvedValueOnce([]);
     await expect(
-      service.update(athleteActor, orgSession.id, { title: 'Hack' }),
+      service.updateSession(athleteActor, orgSession.id, { title: 'Hack' }),
     ).rejects.toMatchObject({ code: 'TRAINING_SESSION_NOT_FOUND' });
 
     // Foreign autonomous session gets 404 anti-enumeration
@@ -327,14 +327,14 @@ describe('TrainingSessionService', () => {
       anAutonomousSession({ createdBy: 'other-user' }),
     );
     await expect(
-      service.update(athleteActor, 'auto-other', { title: 'Hack' }),
+      service.updateSession(athleteActor, 'auto-other', { title: 'Hack' }),
     ).rejects.toMatchObject({ code: 'TRAINING_SESSION_NOT_FOUND' });
 
     // Staff transitions SCHEDULED -> IN_PROGRESS and updates fields + transitions to COMPLETED via RESTful PATCH
     sessionRepo.findById.mockResolvedValueOnce(orgSession);
     iamFacade.getActiveRoles.mockResolvedValueOnce([MembershipRole.COACH]);
     attendanceRepo.listBySession.mockResolvedValueOnce([]);
-    const inProgress = await service.changeStatus(
+    const inProgress = await service.changeSessionStatus(
       coachActor,
       orgSession.id,
       SessionStatus.IN_PROGRESS,
@@ -344,7 +344,7 @@ describe('TrainingSessionService', () => {
     sessionRepo.findById.mockResolvedValueOnce(orgSession);
     iamFacade.getActiveRoles.mockResolvedValueOnce([MembershipRole.COACH]);
     attendanceRepo.listBySession.mockResolvedValueOnce([]);
-    const completed = await service.update(coachActor, orgSession.id, {
+    const completed = await service.updateSession(coachActor, orgSession.id, {
       durationMinutes: 75,
       coachSummary: 'Sesión completada con éxito',
       status: SessionStatus.COMPLETED,
@@ -356,7 +356,7 @@ describe('TrainingSessionService', () => {
     sessionRepo.findById.mockResolvedValueOnce(orgSession);
     iamFacade.getActiveRoles.mockResolvedValueOnce([MembershipRole.COACH]);
     await expect(
-      service.update(coachActor, orgSession.id, { title: 'Disallowed' }),
+      service.updateSession(coachActor, orgSession.id, { title: 'Disallowed' }),
     ).rejects.toMatchObject({ code: 'SESSION_NOT_EDITABLE' });
   });
 
@@ -365,7 +365,7 @@ describe('TrainingSessionService', () => {
     const sample = aTrainingSession({ organizationId: orgId });
 
     await expect(
-      service.list(athleteActor, {
+      service.listSessions(athleteActor, {
         from: new Date('2026-03-20T00:00:00.000Z'),
         to: new Date('2026-03-10T00:00:00.000Z'),
         limit: 20,
@@ -376,7 +376,7 @@ describe('TrainingSessionService', () => {
     // Non-member listing org sessions -> 403 INSUFFICIENT_ORG_ROLE
     iamFacade.getActiveRoles.mockResolvedValueOnce([]);
     await expect(
-      service.list(athleteActor, { organizationId: orgId, limit: 20, offset: 0 }),
+      service.listSessions(athleteActor, { organizationId: orgId, limit: 20, offset: 0 }),
     ).rejects.toMatchObject({ code: 'INSUFFICIENT_ORG_ROLE' });
 
     // Member listing org sessions
@@ -385,7 +385,7 @@ describe('TrainingSessionService', () => {
       items: [sample],
       total: 1,
     });
-    const orgPage = await service.list(athleteActor, {
+    const orgPage = await service.listSessions(athleteActor, {
       organizationId: orgId,
       limit: 20,
       offset: 0,
@@ -403,7 +403,7 @@ describe('TrainingSessionService', () => {
       items: [anAutonomousSession({ createdBy: athleteActor.userId })],
       total: 1,
     });
-    const userPage = await service.list(athleteActor, { limit: 10, offset: 5 });
+    const userPage = await service.listSessions(athleteActor, { limit: 10, offset: 5 });
     expect(userPage.limit).toBe(10);
     expect(userPage.offset).toBe(5);
     expect(userPage.items).toHaveLength(1);
