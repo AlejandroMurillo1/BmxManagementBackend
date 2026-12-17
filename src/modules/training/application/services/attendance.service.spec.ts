@@ -98,7 +98,7 @@ describe('AttendanceService', () => {
     iamFacade.isActiveAthleteOf.mockResolvedValueOnce(true);
     attendanceRepo.findBySessionAndAthlete.mockResolvedValueOnce(existingRow);
 
-    const updated = await service.rsvp(athleteActor, session.id, RsvpStatus.GOING);
+    const updated = await service.submitAthleteRsvp(athleteActor, session.id, RsvpStatus.GOING);
     expect(updated.rsvpStatus).toBe(RsvpStatus.GOING);
     expect(updated.rsvpAt).not.toBeNull();
     expect(attendanceRepo.save).toHaveBeenCalledTimes(1);
@@ -109,7 +109,7 @@ describe('AttendanceService', () => {
     iamFacade.isActiveAthleteOf.mockResolvedValueOnce(true);
     attendanceRepo.findBySessionAndAthlete.mockResolvedValueOnce(null);
 
-    const created = await service.rsvp(athleteActor, session.id, RsvpStatus.NOT_GOING);
+    const created = await service.submitAthleteRsvp(athleteActor, session.id, RsvpStatus.NOT_GOING);
     expect(created.rsvpStatus).toBe(RsvpStatus.NOT_GOING);
     expect(created.athleteId).toBe(athleteActor.athleteProfileId);
     expect(attendanceRepo.save).toHaveBeenCalledTimes(1);
@@ -119,7 +119,7 @@ describe('AttendanceService', () => {
     const { service, sessionRepo, iamFacade } = setup();
 
     await expect(
-      service.rsvp(coachActor, 'ses-1', RsvpStatus.GOING),
+      service.submitAthleteRsvp(coachActor, 'ses-1', RsvpStatus.GOING),
     ).rejects.toMatchObject({ code: 'ATHLETE_PROFILE_REQUIRED' });
 
     // TR-AS-04: autonomous session owned by athlete -> 422 RSVP_NOT_APPLICABLE
@@ -127,7 +127,7 @@ describe('AttendanceService', () => {
       anAutonomousSession({ createdBy: athleteActor.userId }),
     );
     await expect(
-      service.rsvp(athleteActor, 'auto-1', RsvpStatus.GOING),
+      service.submitAthleteRsvp(athleteActor, 'auto-1', RsvpStatus.GOING),
     ).rejects.toMatchObject({ code: 'RSVP_NOT_APPLICABLE' });
 
     // TR-AS-05: non-member / revoked athlete -> 403 NOT_SESSION_PARTICIPANT
@@ -135,7 +135,7 @@ describe('AttendanceService', () => {
     sessionRepo.findById.mockResolvedValueOnce(orgSession);
     iamFacade.isActiveAthleteOf.mockResolvedValueOnce(false);
     await expect(
-      service.rsvp(athleteActor, orgSession.id, RsvpStatus.GOING),
+      service.submitAthleteRsvp(athleteActor, orgSession.id, RsvpStatus.GOING),
     ).rejects.toMatchObject({ code: 'NOT_SESSION_PARTICIPANT' });
 
     // TR-AS-03: IN_PROGRESS / COMPLETED / CANCELLED -> 409 SESSION_NOT_OPEN_FOR_RSVP
@@ -149,7 +149,7 @@ describe('AttendanceService', () => {
       );
       iamFacade.isActiveAthleteOf.mockResolvedValueOnce(true);
       await expect(
-        service.rsvp(athleteActor, orgSession.id, RsvpStatus.GOING),
+        service.submitAthleteRsvp(athleteActor, orgSession.id, RsvpStatus.GOING),
       ).rejects.toMatchObject({ code: 'SESSION_NOT_OPEN_FOR_RSVP' });
     }
   });
@@ -174,7 +174,7 @@ describe('AttendanceService', () => {
     iamFacade.listActiveAthleteProfileIds.mockResolvedValueOnce(['ath-1', 'ath-2']);
 
     await expect(
-      service.confirmAttendances(coachActor, session.id, [
+      service.confirmSessionAttendances(coachActor, session.id, [
         { athleteId: 'ath-1', actualStatus: ActualAttendanceStatus.PRESENT },
         { athleteId: 'ath-outsider', actualStatus: ActualAttendanceStatus.ABSENT },
       ]),
@@ -194,7 +194,7 @@ describe('AttendanceService', () => {
       'ath-3',
     ]);
 
-    const views = await service.confirmAttendances(coachActor, session.id, [
+    const views = await service.confirmSessionAttendances(coachActor, session.id, [
       { athleteId: 'ath-1', actualStatus: ActualAttendanceStatus.PRESENT },
       { athleteId: 'ath-2', actualStatus: ActualAttendanceStatus.EXCUSED },
       { athleteId: 'ath-3', actualStatus: ActualAttendanceStatus.ABSENT },
@@ -214,7 +214,7 @@ describe('AttendanceService', () => {
     sessionRepo.findById.mockResolvedValueOnce(orgSession);
     iamFacade.getActiveRoles.mockResolvedValueOnce([MembershipRole.ATHLETE]);
     await expect(
-      service.confirmAttendances(athleteActor, orgSession.id, [
+      service.confirmSessionAttendances(athleteActor, orgSession.id, [
         { athleteId: 'ath-1', actualStatus: ActualAttendanceStatus.PRESENT },
       ]),
     ).rejects.toMatchObject({ code: 'SESSION_MANAGEMENT_DENIED' });
@@ -225,7 +225,7 @@ describe('AttendanceService', () => {
     );
     iamFacade.getActiveRoles.mockResolvedValueOnce([MembershipRole.COACH]);
     await expect(
-      service.confirmAttendances(coachActor, orgSession.id, [
+      service.confirmSessionAttendances(coachActor, orgSession.id, [
         { athleteId: 'ath-1', actualStatus: ActualAttendanceStatus.PRESENT },
       ]),
     ).rejects.toMatchObject({ code: 'SESSION_CANCELLED' });
@@ -235,7 +235,7 @@ describe('AttendanceService', () => {
       anAutonomousSession({ createdBy: athleteActor.userId }),
     );
     await expect(
-      service.confirmAttendances(athleteActor, 'auto-1', [
+      service.confirmSessionAttendances(athleteActor, 'auto-1', [
         {
           athleteId: athleteActor.athleteProfileId,
           actualStatus: ActualAttendanceStatus.PRESENT,
@@ -262,7 +262,7 @@ describe('AttendanceService', () => {
     sessionRepo.findById.mockResolvedValueOnce(session60);
     attendanceRepo.findBySessionAndAthlete.mockResolvedValueOnce(presentRow);
     iamFacade.getActiveRoles.mockResolvedValueOnce([MembershipRole.ATHLETE]);
-    const firstReport = await service.reportFatigue(athleteActor, session60.id, {
+    const firstReport = await service.reportAthleteFatigue(athleteActor, session60.id, {
       rpeFatigue: 8,
       athleteNotes: 'Piernas pesadas',
     });
@@ -273,7 +273,7 @@ describe('AttendanceService', () => {
     sessionRepo.findById.mockResolvedValueOnce(session60);
     attendanceRepo.findBySessionAndAthlete.mockResolvedValueOnce(presentRow);
     iamFacade.getActiveRoles.mockResolvedValueOnce([MembershipRole.ATHLETE]);
-    const secondReport = await service.reportFatigue(athleteActor, session60.id, {
+    const secondReport = await service.reportAthleteFatigue(athleteActor, session60.id, {
       rpeFatigue: 6,
       athleteNotes: 'Mejor tras enfriamiento',
     });
@@ -293,7 +293,7 @@ describe('AttendanceService', () => {
     });
     sessionRepo.findById.mockResolvedValueOnce(sessionNullDuration);
     attendanceRepo.findBySessionAndAthlete.mockResolvedValueOnce(autoRow);
-    const nullSrpeView = await service.reportFatigue(
+    const nullSrpeView = await service.reportAthleteFatigue(
       athleteActor,
       sessionNullDuration.id,
       { rpeFatigue: 7 },
@@ -306,7 +306,7 @@ describe('AttendanceService', () => {
     attendanceRepo.findBySessionAndAthlete.mockResolvedValueOnce(null);
     iamFacade.getActiveRoles.mockResolvedValueOnce([MembershipRole.ATHLETE]);
     await expect(
-      service.reportFatigue(athleteActor, session60.id, { rpeFatigue: 7 }),
+      service.reportAthleteFatigue(athleteActor, session60.id, { rpeFatigue: 7 }),
     ).rejects.toMatchObject({ code: 'ATTENDANCE_NOT_PRESENT' });
 
     const excusedRow = aSessionAttendance({
@@ -319,7 +319,7 @@ describe('AttendanceService', () => {
     attendanceRepo.findBySessionAndAthlete.mockResolvedValueOnce(excusedRow);
     iamFacade.getActiveRoles.mockResolvedValueOnce([MembershipRole.ATHLETE]);
     await expect(
-      service.reportFatigue(athleteActor, session60.id, { rpeFatigue: 7 }),
+      service.reportAthleteFatigue(athleteActor, session60.id, { rpeFatigue: 7 }),
     ).rejects.toMatchObject({ code: 'ATTENDANCE_NOT_PRESENT' });
 
     // CANCELLED session -> 409 SESSION_CANCELLED
@@ -329,7 +329,7 @@ describe('AttendanceService', () => {
     attendanceRepo.findBySessionAndAthlete.mockResolvedValueOnce(presentRow);
     iamFacade.getActiveRoles.mockResolvedValueOnce([MembershipRole.ATHLETE]);
     await expect(
-      service.reportFatigue(athleteActor, session60.id, { rpeFatigue: 7 }),
+      service.reportAthleteFatigue(athleteActor, session60.id, { rpeFatigue: 7 }),
     ).rejects.toMatchObject({ code: 'SESSION_CANCELLED' });
   });
 
@@ -341,51 +341,51 @@ describe('AttendanceService', () => {
     // Missing session across all 3 methods
     sessionRepo.findById.mockResolvedValueOnce(null);
     await expect(
-      service.rsvp(athleteActor, 'missing', RsvpStatus.GOING),
+      service.submitAthleteRsvp(athleteActor, 'missing', RsvpStatus.GOING),
     ).rejects.toMatchObject({ code: 'TRAINING_SESSION_NOT_FOUND' });
 
     sessionRepo.findById.mockResolvedValueOnce(null);
     await expect(
-      service.confirmAttendances(coachActor, 'missing', []),
+      service.confirmSessionAttendances(coachActor, 'missing', []),
     ).rejects.toMatchObject({ code: 'TRAINING_SESSION_NOT_FOUND' });
 
     await expect(
-      service.reportFatigue(coachActor, 'any', { rpeFatigue: 7 }),
+      service.reportAthleteFatigue(coachActor, 'any', { rpeFatigue: 7 }),
     ).rejects.toMatchObject({ code: 'ATHLETE_PROFILE_REQUIRED' });
 
     sessionRepo.findById.mockResolvedValueOnce(null);
     await expect(
-      service.reportFatigue(athleteActor, 'missing', { rpeFatigue: 7 }),
+      service.reportAthleteFatigue(athleteActor, 'missing', { rpeFatigue: 7 }),
     ).rejects.toMatchObject({ code: 'TRAINING_SESSION_NOT_FOUND' });
 
     // Foreign autonomous session across all 3 methods -> 404
     sessionRepo.findById.mockResolvedValueOnce(foreignAuto);
     await expect(
-      service.rsvp(athleteActor, foreignAuto.id, RsvpStatus.GOING),
+      service.submitAthleteRsvp(athleteActor, foreignAuto.id, RsvpStatus.GOING),
     ).rejects.toMatchObject({ code: 'TRAINING_SESSION_NOT_FOUND' });
 
     sessionRepo.findById.mockResolvedValueOnce(foreignAuto);
     await expect(
-      service.confirmAttendances(coachActor, foreignAuto.id, []),
+      service.confirmSessionAttendances(coachActor, foreignAuto.id, []),
     ).rejects.toMatchObject({ code: 'TRAINING_SESSION_NOT_FOUND' });
 
     sessionRepo.findById.mockResolvedValueOnce(foreignAuto);
     await expect(
-      service.reportFatigue(athleteActor, foreignAuto.id, { rpeFatigue: 7 }),
+      service.reportAthleteFatigue(athleteActor, foreignAuto.id, { rpeFatigue: 7 }),
     ).rejects.toMatchObject({ code: 'TRAINING_SESSION_NOT_FOUND' });
 
     // Non-member on org session -> 404
     sessionRepo.findById.mockResolvedValueOnce(orgSession);
     iamFacade.getActiveRoles.mockResolvedValueOnce([]);
     await expect(
-      service.confirmAttendances(coachActor, orgSession.id, []),
+      service.confirmSessionAttendances(coachActor, orgSession.id, []),
     ).rejects.toMatchObject({ code: 'TRAINING_SESSION_NOT_FOUND' });
 
     sessionRepo.findById.mockResolvedValueOnce(orgSession);
     attendanceRepo.findBySessionAndAthlete.mockResolvedValueOnce(null);
     iamFacade.getActiveRoles.mockResolvedValueOnce([]);
     await expect(
-      service.reportFatigue(athleteActor, orgSession.id, { rpeFatigue: 7 }),
+      service.reportAthleteFatigue(athleteActor, orgSession.id, { rpeFatigue: 7 }),
     ).rejects.toMatchObject({ code: 'TRAINING_SESSION_NOT_FOUND' });
   });
 });

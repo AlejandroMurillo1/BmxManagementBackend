@@ -48,7 +48,7 @@ export class AttendanceService {
     private readonly clock: Clock,
   ) {}
 
-  async rsvp(
+  async submitAthleteRsvp(
     actor: TrainingActor,
     sessionId: string,
     rsvpStatus: RsvpStatus.GOING | RsvpStatus.NOT_GOING,
@@ -98,12 +98,12 @@ export class AttendanceService {
         this.clock,
       );
 
-    attendance.rsvp(rsvpStatus, this.clock);
+    attendance.recordRsvp(rsvpStatus, this.clock);
     await this.attendanceRepo.save(attendance);
-    return this.toView(attendance, session.durationMinutes);
+    return this.toAttendanceView(attendance, session.durationMinutes);
   }
 
-  async confirmAttendances(
+  async confirmSessionAttendances(
     actor: TrainingActor,
     sessionId: string,
     items: readonly ConfirmAttendanceItem[],
@@ -160,7 +160,7 @@ export class AttendanceService {
       const attendance =
         existingByAthleteId.get(item.athleteId) ??
         SessionAttendance.createPending(session.id, item.athleteId, this.clock);
-      attendance.confirm(item.actualStatus, actor.userId, this.clock);
+      attendance.confirmActualAttendance(item.actualStatus, actor.userId, this.clock);
       existingByAthleteId.set(item.athleteId, attendance);
       rowsToSave.push(attendance);
     }
@@ -171,10 +171,10 @@ export class AttendanceService {
 
     return Array.from(existingByAthleteId.values())
       .sort((a, b) => a.athleteId.localeCompare(b.athleteId))
-      .map((att) => this.toView(att, session.durationMinutes));
+      .map((att) => this.toAttendanceView(att, session.durationMinutes));
   }
 
-  async reportFatigue(
+  async reportAthleteFatigue(
     actor: TrainingActor,
     sessionId: string,
     input: ReportFatigueInput,
@@ -215,16 +215,16 @@ export class AttendanceService {
       throw TrainingErrors.attendanceNotPresent();
     }
 
-    attendance.reportFatigue(
+    attendance.recordPerceivedFatigue(
       input.rpeFatigue,
       input.athleteNotes ?? null,
       this.clock,
     );
     await this.attendanceRepo.save(attendance);
-    return this.toView(attendance, session.durationMinutes);
+    return this.toAttendanceView(attendance, session.durationMinutes);
   }
 
-  private toView(
+  private toAttendanceView(
     attendance: SessionAttendance,
     durationMinutes: number | null,
   ): AttendanceView {

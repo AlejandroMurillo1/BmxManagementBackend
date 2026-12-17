@@ -47,11 +47,11 @@ describe('SessionAttendance entity', () => {
   it('[TR-ATT-03] should transition RSVP between GOING and NOT_GOING updating rsvpAt and updatedAt', () => {
     const att = SessionAttendance.createPending(sessionId, athleteId, t0);
 
-    att.rsvp(RsvpStatus.GOING, t1);
+    att.recordRsvp(RsvpStatus.GOING, t1);
     expect(att.rsvpStatus).toBe(RsvpStatus.GOING);
     expect(att.rsvpAt?.toISOString()).toBe('2026-03-11T09:00:00.000Z');
 
-    att.rsvp(RsvpStatus.NOT_GOING, t2);
+    att.recordRsvp(RsvpStatus.NOT_GOING, t2);
     expect(att.rsvpStatus).toBe(RsvpStatus.NOT_GOING);
     expect(att.rsvpAt?.toISOString()).toBe('2026-03-12T17:00:00.000Z');
     expect(att.updatedAt.toISOString()).toBe('2026-03-12T17:00:00.000Z');
@@ -59,9 +59,9 @@ describe('SessionAttendance entity', () => {
 
   it('[TR-ATT-04] [TR-ATT-06] should allow coach to confirm PRESENT regardless of prior NOT_GOING RSVP (confirmation is source of truth)', () => {
     const att = SessionAttendance.createPending(sessionId, athleteId, t0);
-    att.rsvp(RsvpStatus.NOT_GOING, t1);
+    att.recordRsvp(RsvpStatus.NOT_GOING, t1);
 
-    att.confirm(ActualAttendanceStatus.PRESENT, coachUserId, t2);
+    att.confirmActualAttendance(ActualAttendanceStatus.PRESENT, coachUserId, t2);
     expect(att.actualStatus).toBe(ActualAttendanceStatus.PRESENT);
     expect(att.confirmedBy).toBe(coachUserId);
     expect(att.rsvpStatus).toBe(RsvpStatus.NOT_GOING);
@@ -69,11 +69,11 @@ describe('SessionAttendance entity', () => {
 
   it('[TR-ATT-05] should automatically clear rpeFatigue to null when confirming non-PRESENT status on previously PRESENT row', () => {
     const att = SessionAttendance.createPending(sessionId, athleteId, t0);
-    att.confirm(ActualAttendanceStatus.PRESENT, coachUserId, t1);
-    att.reportFatigue(8, 'Piernas cargadas', t1);
+    att.confirmActualAttendance(ActualAttendanceStatus.PRESENT, coachUserId, t1);
+    att.recordPerceivedFatigue(8, 'Piernas cargadas', t1);
     expect(att.rpeFatigue).toBe(8);
 
-    att.confirm(ActualAttendanceStatus.ABSENT, coachUserId, t2);
+    att.confirmActualAttendance(ActualAttendanceStatus.ABSENT, coachUserId, t2);
     expect(att.actualStatus).toBe(ActualAttendanceStatus.ABSENT);
     expect(att.rpeFatigue).toBeNull();
   });
@@ -86,22 +86,22 @@ describe('SessionAttendance entity', () => {
       t0,
     );
 
-    att.reportFatigue(8, '  piernas cargadas  ', t1);
+    att.recordPerceivedFatigue(8, '  piernas cargadas  ', t1);
     expect(att.rpeFatigue).toBe(8);
     expect(att.athleteNotes).toBe('piernas cargadas');
 
-    att.reportFatigue(1, 'n'.repeat(1000), t2);
+    att.recordPerceivedFatigue(1, 'n'.repeat(1000), t2);
     expect(att.rpeFatigue).toBe(1);
     expect(att.athleteNotes).toHaveLength(1000);
 
-    att.reportFatigue(10, '   ', t2);
+    att.recordPerceivedFatigue(10, '   ', t2);
     expect(att.rpeFatigue).toBe(10);
     expect(att.athleteNotes).toBeNull();
   });
 
   it('[TR-ATT-08] should reject reportFatigue when actualStatus is null, ABSENT, INJURED or EXCUSED with ATTENDANCE_NOT_PRESENT', () => {
     const unconfirmed = SessionAttendance.createPending(sessionId, athleteId, t0);
-    expect(() => unconfirmed.reportFatigue(7, null, t1)).toThrow(
+    expect(() => unconfirmed.recordPerceivedFatigue(7, null, t1)).toThrow(
       expect.objectContaining({ code: 'ATTENDANCE_NOT_PRESENT' }),
     );
 
@@ -111,8 +111,8 @@ describe('SessionAttendance entity', () => {
       ActualAttendanceStatus.EXCUSED,
     ]) {
       const att = SessionAttendance.createPending(sessionId, athleteId, t0);
-      att.confirm(nonPresent, coachUserId, t1);
-      expect(() => att.reportFatigue(7, null, t2)).toThrow(
+      att.confirmActualAttendance(nonPresent, coachUserId, t1);
+      expect(() => att.recordPerceivedFatigue(7, null, t2)).toThrow(
         expect.objectContaining({ code: 'ATTENDANCE_NOT_PRESENT' }),
       );
     }
@@ -127,12 +127,12 @@ describe('SessionAttendance entity', () => {
     );
 
     for (const badRpe of [0, 11, -3, 7.5, Number.NaN]) {
-      expect(() => att.reportFatigue(badRpe, null, t1)).toThrow(
+      expect(() => att.recordPerceivedFatigue(badRpe, null, t1)).toThrow(
         expect.objectContaining({ code: 'INVALID_RPE' }),
       );
     }
 
-    expect(() => att.reportFatigue(7, 'x'.repeat(1001), t1)).toThrow(
+    expect(() => att.recordPerceivedFatigue(7, 'x'.repeat(1001), t1)).toThrow(
       expect.objectContaining({ code: 'INVALID_ATTENDANCE_NOTES' }),
     );
 
@@ -142,7 +142,9 @@ describe('SessionAttendance entity', () => {
     expect(() => SessionAttendance.createPending(sessionId, '  ', t0)).toThrow(
       expect.objectContaining({ code: 'INVALID_SESSION' }),
     );
-    expect(() => att.confirm(ActualAttendanceStatus.PRESENT, '  ', t1)).toThrow(
+    expect(() =>
+      att.confirmActualAttendance(ActualAttendanceStatus.PRESENT, '  ', t1),
+    ).toThrow(
       expect.objectContaining({ code: 'INVALID_SESSION' }),
     );
   });

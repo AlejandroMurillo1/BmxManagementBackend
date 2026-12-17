@@ -78,7 +78,7 @@ export class TrainingSessionService {
     private readonly clock: Clock,
   ) {}
 
-  async create(
+  async createSession(
     actor: TrainingActor,
     input: CreateTrainingSessionServiceInput,
   ): Promise<TrainingSessionDetailView> {
@@ -167,7 +167,7 @@ export class TrainingSessionService {
     return this.toDetailView(session, [attendance]);
   }
 
-  async getById(
+  async getSessionDetailById(
     actor: TrainingActor,
     sessionId: string,
   ): Promise<TrainingSessionDetailView> {
@@ -214,7 +214,7 @@ export class TrainingSessionService {
     return this.toDetailView(session, visibleAttendances);
   }
 
-  async list(
+  async listSessions(
     actor: TrainingActor,
     query: ListTrainingSessionsServiceQuery,
   ): Promise<Paginated<TrainingSessionSummaryView>> {
@@ -273,7 +273,7 @@ export class TrainingSessionService {
     };
   }
 
-  async update(
+  async updateSession(
     actor: TrainingActor,
     sessionId: string,
     input: UpdateTrainingSessionServiceInput,
@@ -307,20 +307,20 @@ export class TrainingSessionService {
     return this.toDetailView(session, attendances);
   }
 
-  async changeStatus(
+  async changeSessionStatus(
     actor: TrainingActor,
     sessionId: string,
     status: SessionStatus,
   ): Promise<TrainingSessionDetailView> {
-    return this.update(actor, sessionId, { status });
+    return this.updateSession(actor, sessionId, { status });
   }
 
-  async findContextById(sessionId: string): Promise<SessionContext | null> {
+  async findSessionContextById(sessionId: string): Promise<SessionContext | null> {
     const session = await this.sessionRepo.findById(sessionId);
     return session ? this.toSessionContext(session) : null;
   }
 
-  async findContextsByIds(sessionIds: readonly string[]): Promise<SessionContext[]> {
+  async findSessionContextsByIds(sessionIds: readonly string[]): Promise<SessionContext[]> {
     if (sessionIds.length === 0) {
       return [];
     }
@@ -329,7 +329,7 @@ export class TrainingSessionService {
     return sessions.map((session) => this.toSessionContext(session));
   }
 
-  computeSrpe(
+  computeSessionSrpe(
     rpeFatigue: number | null,
     durationMinutes: number | null,
   ): number | null {

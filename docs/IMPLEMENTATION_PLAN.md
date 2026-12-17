@@ -1562,12 +1562,11 @@ export class EquipmentFacade {
 | Método | Ruta | Body/Query | Respuesta |
 |---|---|---|---|
 | GET | `/equipment/tire-specs` | `?sizeLabel` | 200 `TireSpecResponseDto[]` |
-| POST | `/equipment/gearing/preview` | `GearingPreviewDto { chainringTeeth, rearCogTeeth, rearTireId, crankLengthMm }` | 200 `ComputedGearingResponseDto` |
+| GET | `/equipment/gearing-calculations` | `GearingCalculationQueryDto { chainringTeeth, rearCogTeeth, rearTireId, crankLengthMm }` | 200 `ComputedGearingResponseDto` |
 | GET | `/equipment/bike-setups` | `?includeArchived=false` | 200 `BikeSetupResponseDto[]` (primaria primero, luego `created_at DESC`) |
 | POST | `/equipment/bike-setups` | `CreateBikeSetupDto` | 201 |
 | GET | `/equipment/bike-setups/:bikeSetupId` | — | 200 (404 si no es del atleta: anti-enumeración) |
-| PATCH | `/equipment/bike-setups/:bikeSetupId` | `UpdateBikeSetupDto` | 200 |
-| POST | `/equipment/bike-setups/:bikeSetupId/primary` | — | 200 |
+| PATCH | `/equipment/bike-setups/:bikeSetupId` | `UpdateBikeSetupDto` (incluye promoción primaria `{ isPrimary: true }`) | 200 |
 | DELETE | `/equipment/bike-setups/:bikeSetupId` | — | 204 (archiva: `is_active=false`, `is_primary=false`) |
 
 `CreateBikeSetupDto`: `name` 1..80; `wheelClass` enum; `frame`/`handlebar` ≤ 80; `frameSize` ≤ 20; `handlebarRiseIn` 0..15 (2 dec.); `crankLengthMm` 100..200 (máx. 1 decimal); `chainringTeeth` int 20..60; `rearCogTeeth` int 10..25; `rearTireId` UUID; `frontTireId?` UUID; `defaultPsiFront?`/`defaultPsiRear?` 10..150 (2 dec.); `isPrimary?` boolean. `BikeSetupResponseDto` incluye `computedGearing`.
@@ -1933,10 +1932,9 @@ export class TrainingFacade {
 | POST | `/training/sessions` | §3.4 | 201 `TrainingSessionResponseDto` (con asistencias visibles) |
 | GET | `/training/sessions` | `ListTrainingSessionsQueryDto { organizationId?, from?, to?, status?, limit, offset }` | 200 `Paginated` (orden `scheduled_at DESC, id DESC`) |
 | GET | `/training/sessions/:sessionId` | Regla de lectura | 200 (incluye `srpe` por asistencia) |
-| PATCH | `/training/sessions/:sessionId` | `canManage` | 200 |
-| POST | `/training/sessions/:sessionId/status` | `canManage` · `{ status }` | 200 |
-| PUT | `/training/sessions/:sessionId/rsvp` | Atleta participante · `{ rsvpStatus: GOING \| NOT_GOING }` | 200 |
+| PATCH | `/training/sessions/:sessionId` | `canManage` · campos parciales y/o transición `{ status }` | 200 |
 | PUT | `/training/sessions/:sessionId/attendances` | Staff · `{ items: [{ athleteId, actualStatus }] }` (1..200, `athleteId` únicos) | 200 lista |
+| PUT | `/training/sessions/:sessionId/attendances/me/rsvp` | Atleta participante · `{ rsvpStatus: GOING \| NOT_GOING }` | 200 |
 | PUT | `/training/sessions/:sessionId/attendances/me/fatigue` | Atleta · `{ rpeFatigue: 1..10, athleteNotes?: ≤1000 }` | 200 |
 
 `canManage`: sesión de org → staff de la org; autónoma → `createdBy === actor`.

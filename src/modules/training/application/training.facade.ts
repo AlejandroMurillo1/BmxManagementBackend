@@ -7,17 +7,17 @@ export class TrainingFacade {
   constructor(private readonly sessionService: TrainingSessionService) {}
 
   async getSessionContext(sessionId: string): Promise<SessionContext | null> {
-    return this.sessionService.findContextById(sessionId);
+    return this.sessionService.findSessionContextById(sessionId);
   }
 
   async getSessionContexts(sessionIds: readonly string[]): Promise<SessionContext[]> {
-    return this.sessionService.findContextsByIds(sessionIds);
+    return this.sessionService.findSessionContextsByIds(sessionIds);
   }
 
   computeSrpe(
     rpeFatigue: number | null,
     durationMinutes: number | null,
   ): number | null {
-    return this.sessionService.computeSrpe(rpeFatigue, durationMinutes);
+    return this.sessionService.computeSessionSrpe(rpeFatigue, durationMinutes);
   }
 }

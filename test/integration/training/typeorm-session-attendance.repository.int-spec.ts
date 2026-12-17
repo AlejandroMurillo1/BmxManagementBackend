@@ -72,8 +72,8 @@ describe('TypeOrmSessionAttendanceRepository (Integration)', () => {
     const row2 = SessionAttendance.createPending(session.id, ath2.id, clock);
     await repo.saveMany([row1, row2]);
 
-    row1.confirm(ActualAttendanceStatus.PRESENT, coach.id, clock);
-    row1.reportFatigue(7, 'Fuerte', clock);
+    row1.confirmActualAttendance(ActualAttendanceStatus.PRESENT, coach.id, clock);
+    row1.recordPerceivedFatigue(7, 'Fuerte', clock);
     await repo.save(row1);
 
     // INT-TRR-05: findBySessionAndAthlete & listBySession

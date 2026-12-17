@@ -32,7 +32,7 @@ export class TrainingCycleService {
     private readonly clock: Clock,
   ) {}
 
-  async create(
+  async createCycle(
     actor: TrainingActor,
     input: CreateTrainingCycleServiceInput,
   ): Promise<TrainingCycleView> {
@@ -63,7 +63,7 @@ export class TrainingCycleService {
     return cycle.toSnapshot();
   }
 
-  async list(
+  async listCycles(
     actor: TrainingActor,
     organizationId?: string,
   ): Promise<TrainingCycleView[]> {
@@ -80,7 +80,7 @@ export class TrainingCycleService {
     return personal.map((cycle) => cycle.toSnapshot());
   }
 
-  async update(
+  async updateCycle(
     actor: TrainingActor,
     cycleId: string,
     patch: UpdateTrainingCyclePatch,
