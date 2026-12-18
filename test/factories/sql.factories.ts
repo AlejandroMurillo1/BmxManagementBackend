@@ -334,3 +334,173 @@ export async function insertSessionAttendance(
   );
   return { id };
 }
+
+export async function insertTrack(
+  ds: DataSource,
+  overrides: Partial<{
+    id: string;
+    name: string;
+    city: string;
+    lengthMeters: number | null;
+    surfaceType: string | null;
+    isVerified: boolean;
+    createdBy: string | null;
+  }> = {},
+): Promise<{ id: string }> {
+  const id = overrides.id ?? randomUUID();
+  await ds.query(
+    `INSERT INTO timetrials.tracks (
+       id, name, city, length_meters, surface_type, is_verified, created_by
+     ) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+    [
+      id,
+      overrides.name ?? `Pista-${id.slice(0, 6)}`,
+      overrides.city ?? 'Medellín',
+      overrides.lengthMeters ?? null,
+      overrides.surfaceType ?? null,
+      overrides.isVerified ?? false,
+      overrides.createdBy ?? null,
+    ],
+  );
+  return { id };
+}
+
+export async function insertTestType(
+  ds: DataSource,
+  overrides: Partial<{
+    id: string;
+    organizationId: string | null;
+    name: string;
+    category: string;
+    distanceMeters: number | null;
+    isSystemDefault: boolean;
+  }> = {},
+): Promise<{ id: string }> {
+  const id = overrides.id ?? randomUUID();
+  await ds.query(
+    `INSERT INTO timetrials.test_types (
+       id, organization_id, name, category, distance_meters, is_system_default
+     ) VALUES ($1, $2, $3, $4, $5, $6)`,
+    [
+      id,
+      overrides.organizationId ?? null,
+      overrides.name ?? `Prueba-${id.slice(0, 6)}`,
+      overrides.category ?? 'SPRINT',
+      overrides.distanceMeters ?? null,
+      overrides.isSystemDefault ?? false,
+    ],
+  );
+  return { id };
+}
+
+export async function insertTimeTrialBlock(
+  ds: DataSource,
+  overrides: {
+    id?: string;
+    sessionId: string;
+    testTypeId?: string;
+    trackCondition?: string;
+    windCondition?: string | null;
+    timingMethod?: string;
+    hasRivals?: boolean;
+    notes?: string | null;
+    createdBy: string;
+  },
+): Promise<{ id: string }> {
+  const id = overrides.id ?? randomUUID();
+  await ds.query(
+    `INSERT INTO timetrials.time_trial_blocks (
+       id, session_id, test_type_id, track_condition, wind_condition,
+       timing_method, has_rivals, notes, created_by
+     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+    [
+      id,
+      overrides.sessionId,
+      overrides.testTypeId ?? '30000000-0000-4000-8000-000000000002',
+      overrides.trackCondition ?? 'DRY',
+      overrides.windCondition ?? null,
+      overrides.timingMethod ?? 'PHOTOCELL',
+      overrides.hasRivals ?? false,
+      overrides.notes ?? null,
+      overrides.createdBy,
+    ],
+  );
+  return { id };
+}
+
+const DEFAULT_SQL_BIKE_SNAPSHOT = {
+  schemaVersion: 1,
+  bikeSetupId: '550e8400-e29b-41d4-a716-446655440099',
+  name: 'Meybo Holeshot Carbon',
+  wheelClass: 'CLASS_20',
+  frame: null,
+  frameSize: null,
+  handlebar: null,
+  handlebarRiseIn: null,
+  crankLengthMm: 175,
+  chainringTeeth: 44,
+  rearCogTeeth: 16,
+  rearTire: {
+    id: '10000000-0000-4000-8000-000000000006',
+    brand: 'Maxxis',
+    model: 'Torch',
+    sizeLabel: '20 x 1.75',
+    effectiveCircumferenceMm: 1554.77,
+    effectiveDiameterIn: 19.48,
+  },
+  frontTire: null,
+  psiFront: 85,
+  psiRear: 90,
+  computedGearing: { rolloutM: 4.28, gearInches: 53.57, gainRatio: 3.89 },
+  capturedAt: '2026-04-02T14:00:00.000Z',
+};
+
+export async function insertTimeTrialRound(
+  ds: DataSource,
+  overrides: {
+    id?: string;
+    blockId: string;
+    athleteId: string;
+    roundNumber?: number;
+    timeMs?: number;
+    reactionTimeMs?: number | null;
+    restSeconds?: number | null;
+    splits?: unknown | null;
+    bikeSetupId?: string | null;
+    bikeSnapshot?: unknown;
+    isValid?: boolean;
+    invalidationReason?: string | null;
+    visibility?: string;
+    recordedAt?: Date;
+    recordedBy: string;
+  },
+): Promise<{ id: string }> {
+  const id = overrides.id ?? randomUUID();
+  await ds.query(
+    `INSERT INTO timetrials.time_trial_rounds (
+       id, block_id, athlete_id, round_number, time_ms, reaction_time_ms,
+       rest_seconds, splits, bike_setup_id, bike_snapshot, is_valid,
+       invalidation_reason, visibility, recorded_at, recorded_by
+     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
+    [
+      id,
+      overrides.blockId,
+      overrides.athleteId,
+      overrides.roundNumber ?? 1,
+      overrides.timeMs !== undefined ? overrides.timeMs : 32450,
+      overrides.reactionTimeMs !== undefined ? overrides.reactionTimeMs : null,
+      overrides.restSeconds !== undefined ? overrides.restSeconds : null,
+      overrides.splits !== undefined && overrides.splits !== null
+        ? JSON.stringify(overrides.splits)
+        : null,
+      overrides.bikeSetupId ?? null,
+      JSON.stringify(overrides.bikeSnapshot ?? DEFAULT_SQL_BIKE_SNAPSHOT),
+      overrides.isValid !== undefined ? overrides.isValid : true,
+      overrides.invalidationReason ?? null,
+      overrides.visibility ?? 'ORGANIZATION',
+      overrides.recordedAt ?? new Date('2026-04-02T14:30:00.000Z'),
+      overrides.recordedBy,
+    ],
+  );
+  return { id };
+}
