@@ -2464,10 +2464,11 @@ export interface RoundRecordedEvent {
 | POST | `/timetrials/tracks` | JWT | `CreateTrackDto` | 201 (`isVerified: false`) |
 | GET | `/timetrials/test-types` | JWT | `?organizationId` (si se pasa, valida membresía activa) | 200 (globales + de la org) |
 | POST | `/timetrials/test-types` | `@OrgRoles([COACH, PRESIDENT], { source: 'body', key: 'organizationId' })` | `CreateTestTypeDto` | 201 |
-| POST | `/timetrials/sync` | JWT | `SyncTimeTrialsDto` | 200 `SyncTimeTrialsResponseDto` |
+| POST | `/timetrials/sessions/:sessionId/blocks` | JWT (escritura en sesión activa no cancelada) | `CreateTimeTrialBlockDto` | 201 `TimeTrialBlockSummaryResponseDto` |
 | GET | `/timetrials/sessions/:sessionId/blocks` | JWT (lectura de sesión + filtrado de rondas por `IamFacade.canReadAthleteRecord`) | — | 200 `TimeTrialBlockResponseDto[]` |
+| POST | `/timetrials/blocks/:blockId/rounds` | JWT (atleta propio o staff sobre atleta activo) | `RecordTimeTrialRoundDto` | 201 `TimeTrialRoundResponseDto` (`bike_snapshot` inmutable) |
 | GET | `/timetrials/athletes/:athleteId/rounds` | `@AthleteAccess('READ')` | `ListRoundsQueryDto { trackId?, testTypeId?, from?, to?, includeInvalid?, limit, offset }` | 200 `Paginated<TimeTrialRoundResponseDto>` (filtrado por `@AthleteScope()`) |
-| POST | `/timetrials/rounds/:roundId/invalidate` | JWT (dueño o staff de la org de la sesión) | `InvalidateRoundDto { reason }` | 200 `TimeTrialRoundResponseDto` |
+| PATCH | `/timetrials/rounds/:roundId` | JWT (dueño o staff de la org de la sesión) | `InvalidateRoundDto { isValid: false, invalidationReason }` | 200 `TimeTrialRoundResponseDto` |
 
 ### 4.6 Orden TDD estricto
 
