@@ -8,6 +8,11 @@ export async function cleanDatabase(dataSource: DataSource): Promise<void> {
   await dataSource.query(
     'DELETE FROM timetrials.test_types WHERE is_system_default = false;',
   );
+  await dataSource.query('DELETE FROM physical.body_measurements;');
+  await dataSource.query('DELETE FROM physical.one_rm_records;');
+  await dataSource.query(
+    'DELETE FROM physical.exercises WHERE is_system_default = false;',
+  );
   await dataSource.query('DELETE FROM training.session_attendances;');
   await dataSource.query('DELETE FROM training.training_sessions;');
   await dataSource.query('DELETE FROM training.training_cycles;');
