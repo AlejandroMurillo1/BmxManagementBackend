@@ -504,3 +504,101 @@ export async function insertTimeTrialRound(
   );
   return { id };
 }
+
+export async function insertExercise(
+  ds: DataSource,
+  overrides: Partial<{
+    id: string;
+    organizationId: string | null;
+    name: string;
+    category: string;
+    isSystemDefault: boolean;
+  }> = {},
+): Promise<{ id: string }> {
+  const id = overrides.id ?? randomUUID();
+  await ds.query(
+    `INSERT INTO physical.exercises (
+       id, organization_id, name, category, is_system_default
+     ) VALUES ($1, $2, $3, $4, $5)`,
+    [
+      id,
+      overrides.organizationId ?? null,
+      overrides.name ?? `Ejercicio-${id.slice(0, 6)}`,
+      overrides.category ?? 'STRENGTH',
+      overrides.isSystemDefault ?? false,
+    ],
+  );
+  return { id };
+}
+
+export async function insertOneRmRecord(
+  ds: DataSource,
+  overrides: {
+    id?: string;
+    athleteId: string;
+    exerciseId?: string;
+    weightKg?: number;
+    measurementMethod?: string;
+    isVerified?: boolean;
+    recordedAt?: string;
+    recordedBy: string;
+    notes?: string | null;
+  },
+): Promise<{ id: string }> {
+  const id = overrides.id ?? randomUUID();
+  await ds.query(
+    `INSERT INTO physical.one_rm_records (
+       id, athlete_id, exercise_id, weight_kg, measurement_method,
+       is_verified, recorded_at, recorded_by, notes
+     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+    [
+      id,
+      overrides.athleteId,
+      overrides.exerciseId ?? '40000000-0000-4000-8000-000000000001',
+      overrides.weightKg !== undefined ? overrides.weightKg : 140,
+      overrides.measurementMethod ?? 'ENCODER',
+      overrides.isVerified ?? false,
+      overrides.recordedAt ?? '2026-04-15',
+      overrides.recordedBy,
+      overrides.notes ?? null,
+    ],
+  );
+  return { id };
+}
+
+export async function insertBodyMeasurement(
+  ds: DataSource,
+  overrides: {
+    id?: string;
+    athleteId: string;
+    weightKg?: number;
+    heightCm?: number | null;
+    bodyFatPct?: number | null;
+    extraMetrics?: unknown | null;
+    recordedAt?: string;
+    recordedBy: string;
+    createdAt?: Date;
+  },
+): Promise<{ id: string }> {
+  const id = overrides.id ?? randomUUID();
+  await ds.query(
+    `INSERT INTO physical.body_measurements (
+       id, athlete_id, weight_kg, height_cm, body_fat_pct,
+       extra_metrics, recorded_at, recorded_by, created_at
+     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, COALESCE($9, now()))`,
+    [
+      id,
+      overrides.athleteId,
+      overrides.weightKg !== undefined ? overrides.weightKg : 70,
+      overrides.heightCm !== undefined ? overrides.heightCm : null,
+      overrides.bodyFatPct !== undefined ? overrides.bodyFatPct : null,
+      overrides.extraMetrics !== undefined && overrides.extraMetrics !== null
+        ? JSON.stringify(overrides.extraMetrics)
+        : null,
+      overrides.recordedAt ?? '2026-04-10',
+      overrides.recordedBy,
+      overrides.createdAt ?? null,
+    ],
+  );
+  return { id };
+}

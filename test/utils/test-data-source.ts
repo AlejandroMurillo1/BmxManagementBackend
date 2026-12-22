@@ -3,6 +3,7 @@ import { parseEnv } from '../../src/config/env.schema';
 import { ALL_MIGRATIONS } from '../../src/database/migrations';
 import { EQUIPMENT_ORM_ENTITIES } from '../../src/modules/equipment/infrastructure/persistence/entities';
 import { IAM_ORM_ENTITIES } from '../../src/modules/iam/infrastructure/persistence/entities';
+import { PHYSICAL_ORM_ENTITIES } from '../../src/modules/physical/infrastructure/persistence/entities';
 import { TIMETRIALS_ORM_ENTITIES } from '../../src/modules/timetrials/infrastructure/persistence/entities';
 import { TRAINING_ORM_ENTITIES } from '../../src/modules/training/infrastructure/persistence/entities';
 
@@ -20,6 +21,7 @@ export function createTestDataSource(): DataSource {
       ...EQUIPMENT_ORM_ENTITIES,
       ...TRAINING_ORM_ENTITIES,
       ...TIMETRIALS_ORM_ENTITIES,
+      ...PHYSICAL_ORM_ENTITIES,
     ],
     migrations: ALL_MIGRATIONS,
     migrationsTableName: 'typeorm_migrations',

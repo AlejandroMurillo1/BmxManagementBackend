@@ -8,6 +8,8 @@ import { CreateTrainingTables1765000300000 } from './1765000300000-CreateTrainin
 import { CreateTimeTrialsTables1765000400000 } from './1765000400000-CreateTimeTrialsTables';
 import { AddTrainingSessionTrackFk1765000400100 } from './1765000400100-AddTrainingSessionTrackFk';
 import { SeedTracksAndTestTypes1765000400200 } from './1765000400200-SeedTracksAndTestTypes';
+import { CreatePhysicalTables1765000500000 } from './1765000500000-CreatePhysicalTables';
+import { SeedExercises1765000500100 } from './1765000500100-SeedExercises';
 
 export const ALL_MIGRATIONS: Array<new () => MigrationInterface> = [
   CreateSchemas1765000000000,
@@ -19,4 +21,6 @@ export const ALL_MIGRATIONS: Array<new () => MigrationInterface> = [
   CreateTimeTrialsTables1765000400000,
   AddTrainingSessionTrackFk1765000400100,
   SeedTracksAndTestTypes1765000400200,
+  CreatePhysicalTables1765000500000,
+  SeedExercises1765000500100,
 ];
