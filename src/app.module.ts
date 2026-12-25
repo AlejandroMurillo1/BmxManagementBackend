@@ -12,6 +12,7 @@ import { parseEnv } from './config/env.schema';
 import { buildTypeOrmOptions } from './database/typeorm-options.factory';
 import { EquipmentModule } from './modules/equipment';
 import { IamModule } from './modules/iam';
+import { PhysicalModule } from './modules/physical';
 import { TimeTrialsModule } from './modules/timetrials';
 import { TrainingModule } from './modules/training';
 import { HealthModule } from './shared/health/health.module';
@@ -92,6 +93,7 @@ import { shouldSkipAuthThrottle } from './shared/presentation/throttling/auth-th
     EquipmentModule,
     TrainingModule,
     TimeTrialsModule,
+    PhysicalModule,
   ],
   providers: [
     {
