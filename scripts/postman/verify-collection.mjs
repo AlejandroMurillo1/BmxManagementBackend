@@ -60,6 +60,9 @@ function createAssertionChain(actual, negated = false) {
     get with() {
       return chain;
     },
+    get at() {
+      return chain;
+    },
     get not() {
       return createAssertionChain(actual, !negated);
     },
@@ -73,6 +76,28 @@ function createAssertionChain(actual, negated = false) {
     },
     get null() {
       check(actual === null, `Expected ${JSON.stringify(actual)} null check to pass`);
+      return chain;
+    },
+    get undefined() {
+      check(
+        actual === undefined,
+        `Expected ${JSON.stringify(actual)} undefined check to pass`,
+      );
+      return chain;
+    },
+    get exist() {
+      check(
+        actual !== null && actual !== undefined,
+        `Expected ${JSON.stringify(actual)} existence check to pass`,
+      );
+      return chain;
+    },
+    get true() {
+      check(actual === true, `Expected ${JSON.stringify(actual)} true check to pass`);
+      return chain;
+    },
+    get false() {
+      check(actual === false, `Expected ${JSON.stringify(actual)} false check to pass`);
       return chain;
     },
     a(expectedType) {
@@ -102,6 +127,25 @@ function createAssertionChain(actual, negated = false) {
     },
     above(n) {
       check(typeof actual === 'number' && actual > n, `Expected ${actual} > ${n}`);
+      return chain;
+    },
+    below(n) {
+      check(typeof actual === 'number' && actual < n, `Expected ${actual} < ${n}`);
+      return chain;
+    },
+    least(n) {
+      check(typeof actual === 'number' && actual >= n, `Expected ${actual} >= ${n}`);
+      return chain;
+    },
+    most(n) {
+      check(typeof actual === 'number' && actual <= n, `Expected ${actual} <= ${n}`);
+      return chain;
+    },
+    oneOf(values) {
+      check(
+        Array.isArray(values) && values.includes(actual),
+        `Expected ${JSON.stringify(actual)} to be one of ${JSON.stringify(values)}`,
+      );
       return chain;
     },
     include(substr) {

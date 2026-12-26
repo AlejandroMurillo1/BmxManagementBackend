@@ -1,6 +1,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { buildStageP1Folders } from './stages/p1-health-and-iam.mjs';
+import { buildStageP2Folder } from './stages/p2-equipment.mjs';
 
 const COLLECTION_VARIABLES = [
   { key: 'runId', value: 'local-init' },
@@ -42,6 +43,10 @@ const COLLECTION_VARIABLES = [
   { key: 'clubAId', value: '' },
   { key: 'selectionId', value: '' },
   { key: 'rivalClubId', value: '' },
+  { key: 'athlete1PrimaryBikeId', value: '' },
+  { key: 'athlete1SecondaryBikeId', value: '' },
+  { key: 'athlete2PrimaryBikeId', value: '' },
+  { key: 'soloAthletePrimaryBikeId', value: '' },
 ];
 
 const ENVIRONMENT = {
@@ -132,7 +137,7 @@ const collection = {
     },
   ],
   variable: COLLECTION_VARIABLES,
-  item: [...buildStageP1Folders()],
+  item: [...buildStageP1Folders(), buildStageP2Folder()],
 };
 
 const postmanDir = path.resolve(process.cwd(), 'postman');
