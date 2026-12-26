@@ -11,7 +11,7 @@
       "script": {
         "type": "text/javascript",
         "exec": [
-          "// Ensure runId is always initialized even when executing an individual request manually",
+          "// Ensure runId and relative ISO dates are initialized even when executing an individual request manually",
           "if (!pm.collectionVariables.get('runId') || pm.collectionVariables.get('runId') === 'local-init') {",
           "  pm.collectionVariables.set('runId', `${Date.now()}-${Math.floor(Math.random() * 10000)}`);",
           "}"
@@ -190,6 +190,46 @@
     },
     {
       "key": "soloAthletePrimaryBikeId",
+      "value": ""
+    },
+    {
+      "key": "cycleStartDate",
+      "value": ""
+    },
+    {
+      "key": "cycleEndDate",
+      "value": ""
+    },
+    {
+      "key": "clubSessionScheduledAt",
+      "value": ""
+    },
+    {
+      "key": "autonomousSessionScheduledAt",
+      "value": ""
+    },
+    {
+      "key": "clubACycleId",
+      "value": ""
+    },
+    {
+      "key": "athlete1PersonalCycleId",
+      "value": ""
+    },
+    {
+      "key": "rivalCycleId",
+      "value": ""
+    },
+    {
+      "key": "clubASessionId",
+      "value": ""
+    },
+    {
+      "key": "athlete1PrivateSessionId",
+      "value": ""
+    },
+    {
+      "key": "soloAthletePrivateSessionId",
       "value": ""
     }
   ],
@@ -4910,6 +4950,2187 @@
                   ]
                 },
                 "description": "Creates Solo Athlete’s primary bike setup for autonomous training and time-trial sessions."
+              },
+              "response": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "03 - Training",
+      "description": "Validates organization and personal training cycles, group and autonomous `PRIVATE` sessions, composite `(cycle_id, organization_id)` integrity, 2-step attendance (`RSVP` -> coach confirmation), lifecycle transitions, and derived `sRPE` load.",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const currentRunId = pm.collectionVariables.get('runId') || 'init';",
+              "if (pm.collectionVariables.get('trainingDatesInitializedForRun') !== currentRunId) {",
+              "  const nowMs = Date.now();",
+              "  const dayMs = 24 * 60 * 60 * 1000;",
+              "  const toDateOnly = (ms) => new Date(ms).toISOString().slice(0, 10);",
+              "  pm.collectionVariables.set('cycleStartDate', toDateOnly(nowMs - 30 * dayMs));",
+              "  pm.collectionVariables.set('cycleEndDate', toDateOnly(nowMs + 60 * dayMs));",
+              "  pm.collectionVariables.set('clubSessionScheduledAt', new Date(nowMs - 2 * 60 * 60 * 1000).toISOString());",
+              "  pm.collectionVariables.set('autonomousSessionScheduledAt', new Date(nowMs - 60 * 60 * 1000).toISOString());",
+              "  pm.collectionVariables.set('trainingDatesInitializedForRun', currentRunId);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "item": [
+        {
+          "name": "03.1 - Training Cycles (Organization & Personal)",
+          "description": "Covers `POST /training/cycles`, `GET /training/cycles` (`?organizationId` vs personal), `PATCH /training/cycles/{cycleId}`, date-range invariants, and RBAC.",
+          "item": [
+            {
+              "name": "[Negative] Create Training Cycle With endDate < startDate -> 422 INVALID_CYCLE_DATES",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 422', function () {",
+                      "  pm.response.to.have.status(422);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('ErrorResponseBody matches INVALID_CYCLE_DATES (422)', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.statusCode).to.eql(422);",
+                      "  pm.expect(body.code).to.eql('INVALID_CYCLE_DATES');",
+                      "  pm.expect(body.message).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.correlationId).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.timestamp).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.path).to.be.a('string').and.include('/api/v1/');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{clubCoachToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"organizationId\": \"{{clubAId}}\",\n  \"name\": \"Invalid Dates Cycle\",\n  \"startDate\": \"2026-08-01\",\n  \"endDate\": \"2026-07-01\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/training/cycles",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "training",
+                    "cycles"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "[Negative] Athlete Attempts to Create Organization Cycle in Club A -> 403 SESSION_MANAGEMENT_DENIED",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 403', function () {",
+                      "  pm.response.to.have.status(403);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('ErrorResponseBody matches SESSION_MANAGEMENT_DENIED (403)', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.statusCode).to.eql(403);",
+                      "  pm.expect(body.code).to.eql('SESSION_MANAGEMENT_DENIED');",
+                      "  pm.expect(body.message).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.correlationId).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.timestamp).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.path).to.be.a('string').and.include('/api/v1/');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{athlete1Token}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"organizationId\": \"{{clubAId}}\",\n  \"name\": \"Unauthorized Athlete Org Cycle\",\n  \"startDate\": \"{{cycleStartDate}}\",\n  \"endDate\": \"{{cycleEndDate}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/training/cycles",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "training",
+                    "cycles"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Create Club A Macrocycle (Copa Nacional BMX)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 201', function () {",
+                      "  pm.response.to.have.status(201);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Club A macrocycle created and stored in clubACycleId', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.id).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.organizationId).to.eql(pm.collectionVariables.get('clubAId'));",
+                      "  pm.expect(body.createdBy).to.eql(pm.collectionVariables.get('clubCoachUserId'));",
+                      "  pm.collectionVariables.set('clubACycleId', body.id);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{clubCoachToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"organizationId\": \"{{clubAId}}\",\n  \"name\": \"Macrociclo Copa Nacional BMX {{runId}}\",\n  \"startDate\": \"{{cycleStartDate}}\",\n  \"endDate\": \"{{cycleEndDate}}\",\n  \"notes\": \"Foco inicial en salida de partidor y primera recta\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/training/cycles",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "training",
+                    "cycles"
+                  ]
+                },
+                "description": "Creates Club A’s official training macrocycle managed by the head coach."
+              },
+              "response": []
+            },
+            {
+              "name": "Update Club A Macrocycle Notes via PATCH",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 200', function () {",
+                      "  pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Updates macrocycle notes', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.id).to.eql(pm.collectionVariables.get('clubACycleId'));",
+                      "  pm.expect(body.notes).to.include('Holeshot');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{clubCoachToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"notes\": \"Foco en Holeshot, cadencia máxima y transferencia de potencia\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/training/cycles/{{clubACycleId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "training",
+                    "cycles",
+                    "{{clubACycleId}}"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "List Club A Training Cycles (?organizationId={{clubAId}})",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 200', function () {",
+                      "  pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Lists Club A macrocycle for active club member', function () {",
+                      "  const list = pm.response.json();",
+                      "  pm.expect(list).to.be.an('array').with.lengthOf(1);",
+                      "  pm.expect(list[0].id).to.eql(pm.collectionVariables.get('clubACycleId'));",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{athlete1Token}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/training/cycles?organizationId={{clubAId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "training",
+                    "cycles"
+                  ],
+                  "query": [
+                    {
+                      "key": "organizationId",
+                      "value": "{{clubAId}}"
+                    }
+                  ]
+                },
+                "description": "Confirms active club athletes can read their organization’s training cycles."
+              },
+              "response": []
+            },
+            {
+              "name": "Create Athlete 1 Personal Autonomous Cycle",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 201', function () {",
+                      "  pm.response.to.have.status(201);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Personal cycle created with organizationId=null', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.organizationId).to.be.null;",
+                      "  pm.collectionVariables.set('athlete1PersonalCycleId', body.id);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{athlete1Token}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Microciclo Personal Sprints {{runId}}\",\n  \"startDate\": \"{{cycleStartDate}}\",\n  \"endDate\": \"{{cycleEndDate}}\",\n  \"notes\": \"Sesiones individuales complementarias\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/training/cycles",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "training",
+                    "cycles"
+                  ]
+                },
+                "description": "Creates a personal training cycle (`organizationId = null`) owned by Athlete 1 for autonomous PRIVATE sessions."
+              },
+              "response": []
+            },
+            {
+              "name": "List Athlete 1 Personal Training Cycles (Omit organizationId)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 200', function () {",
+                      "  pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Returns Athlete 1 personal training cycle', function () {",
+                      "  const list = pm.response.json();",
+                      "  pm.expect(list).to.be.an('array').with.lengthOf(1);",
+                      "  pm.expect(list[0].id).to.eql(pm.collectionVariables.get('athlete1PersonalCycleId'));",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{athlete1Token}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/training/cycles",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "training",
+                    "cycles"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Create Rival Club B Cycle (For Cross-Organization Scope Check)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 201', function () {",
+                      "  pm.response.to.have.status(201);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Stored rivalCycleId', function () {",
+                      "  pm.collectionVariables.set('rivalCycleId', pm.response.json().id);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{rivalCoachToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"organizationId\": \"{{rivalClubId}}\",\n  \"name\": \"Ciclo Rival Cali {{runId}}\",\n  \"startDate\": \"{{cycleStartDate}}\",\n  \"endDate\": \"{{cycleEndDate}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/training/cycles",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "training",
+                    "cycles"
+                  ]
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "03.2 - Training Sessions (Club A & Autonomous PRIVATE)",
+          "description": "Covers `POST /training/sessions`, `GET /training/sessions`, and `GET /training/sessions/{sessionId}`, verifying automatic `PENDING` attendance seeding (`D10`), composite `(cycle_id, organization_id)` scope isolation, and `PRIVATE` autonomous session isolation.",
+          "item": [
+            {
+              "name": "[Negative] Create Club A Session With Rival Club Cycle -> 422 CYCLE_SCOPE_MISMATCH",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 422', function () {",
+                      "  pm.response.to.have.status(422);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('ErrorResponseBody matches CYCLE_SCOPE_MISMATCH (422)', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.statusCode).to.eql(422);",
+                      "  pm.expect(body.code).to.eql('CYCLE_SCOPE_MISMATCH');",
+                      "  pm.expect(body.message).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.correlationId).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.timestamp).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.path).to.be.a('string').and.include('/api/v1/');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{clubCoachToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"organizationId\": \"{{clubAId}}\",\n  \"cycleId\": \"{{rivalCycleId}}\",\n  \"trackId\": \"{{seededTrackCaliId}}\",\n  \"title\": \"Invalid Cross-Org Cycle Session\",\n  \"sessionType\": \"TIME_TRIAL\",\n  \"scheduledAt\": \"{{clubSessionScheduledAt}}\",\n  \"durationMinutes\": 60\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/training/sessions",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "training",
+                    "sessions"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "[Negative] Create Autonomous Session With ORGANIZATION Visibility -> 422 AUTONOMOUS_SESSION_MUST_BE_PRIVATE",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 422', function () {",
+                      "  pm.response.to.have.status(422);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('ErrorResponseBody matches AUTONOMOUS_SESSION_MUST_BE_PRIVATE (422)', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.statusCode).to.eql(422);",
+                      "  pm.expect(body.code).to.eql('AUTONOMOUS_SESSION_MUST_BE_PRIVATE');",
+                      "  pm.expect(body.message).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.correlationId).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.timestamp).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.path).to.be.a('string').and.include('/api/v1/');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{athlete1Token}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"title\": \"Invalid Public Autonomous Session\",\n  \"sessionType\": \"SPRINTS\",\n  \"scheduledAt\": \"{{autonomousSessionScheduledAt}}\",\n  \"visibility\": \"ORGANIZATION\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/training/sessions",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "training",
+                    "sessions"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Create Club A Official Time-Trial Session in Cali (60 min -> Auto-Seeds PENDING Attendances D10)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 201', function () {",
+                      "  pm.response.to.have.status(201);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Club A session created in SCHEDULED state with 2 auto-seeded PENDING attendances (D10)', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.id).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.organizationId).to.eql(pm.collectionVariables.get('clubAId'));",
+                      "  pm.expect(body.trackId).to.eql(pm.environment.get('seededTrackCaliId'));",
+                      "  pm.expect(body.status).to.eql('SCHEDULED');",
+                      "  pm.expect(body.visibility).to.eql('ORGANIZATION');",
+                      "  pm.expect(body.durationMinutes).to.eql(60);",
+                      "  pm.expect(body.attendances).to.be.an('array').with.lengthOf(2);",
+                      "  pm.expect(body.attendances.every((a) => a.rsvpStatus === 'PENDING' && a.actualStatus === null)).to.be.true;",
+                      "  pm.collectionVariables.set('clubASessionId', body.id);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{clubCoachToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"organizationId\": \"{{clubAId}}\",\n  \"cycleId\": \"{{clubACycleId}}\",\n  \"trackId\": \"{{seededTrackCaliId}}\",\n  \"title\": \"Control Oficial Holeshot Cali {{runId}}\",\n  \"sessionType\": \"TIME_TRIAL\",\n  \"scheduledAt\": \"{{clubSessionScheduledAt}}\",\n  \"durationMinutes\": 60,\n  \"visibility\": \"ORGANIZATION\",\n  \"planNotes\": \"4 rondas de Holeshot con fotocelda electrónica\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/training/sessions",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "training",
+                    "sessions"
+                  ]
+                },
+                "description": "Creates Club A’s 60-minute session on Pista Challenger Cali and verifies automatic creation of `PENDING` attendance rows for both active Club A athletes (Athlete 1 and Athlete 2)."
+              },
+              "response": []
+            },
+            {
+              "name": "Create Athlete 1 Autonomous PRIVATE Session in Cali (45 min -> Auto-Confirmed PRESENT)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 201', function () {",
+                      "  pm.response.to.have.status(201);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Autonomous session defaults to PRIVATE with 1 auto-confirmed PRESENT attendance', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.organizationId).to.be.null;",
+                      "  pm.expect(body.visibility).to.eql('PRIVATE');",
+                      "  pm.expect(body.attendances).to.be.an('array').with.lengthOf(1);",
+                      "  pm.expect(body.attendances[0].athleteId).to.eql(pm.collectionVariables.get('athlete1ProfileId'));",
+                      "  pm.expect(body.attendances[0].actualStatus).to.eql('PRESENT');",
+                      "  pm.collectionVariables.set('athlete1PrivateSessionId', body.id);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{athlete1Token}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"cycleId\": \"{{athlete1PersonalCycleId}}\",\n  \"trackId\": \"{{seededTrackCaliId}}\",\n  \"title\": \"Sesión Autónoma Partidor Privada {{runId}}\",\n  \"sessionType\": \"GATE_START\",\n  \"scheduledAt\": \"{{autonomousSessionScheduledAt}}\",\n  \"durationMinutes\": 45,\n  \"planNotes\": \"Trabajo individual de reacción en partidor\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/training/sessions",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "training",
+                    "sessions"
+                  ]
+                },
+                "description": "Creates Athlete 1’s personal `PRIVATE` session (`organizationId = null`) where attendance is automatically confirmed as `PRESENT`."
+              },
+              "response": []
+            },
+            {
+              "name": "Create Solo Autonomous Athlete Session in Medellín (50 min)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 201', function () {",
+                      "  pm.response.to.have.status(201);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Solo Athlete autonomous session stored in soloAthletePrivateSessionId', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.visibility).to.eql('PRIVATE');",
+                      "  pm.collectionVariables.set('soloAthletePrivateSessionId', body.id);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{soloAthleteToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"trackId\": \"{{seededTrackMedellinId}}\",\n  \"title\": \"Sesión Libre Mariana Pajón Supercross {{runId}}\",\n  \"sessionType\": \"TRACK\",\n  \"scheduledAt\": \"{{autonomousSessionScheduledAt}}\",\n  \"durationMinutes\": 50\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/training/sessions",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "training",
+                    "sessions"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "List Club A Sessions Paginated (?organizationId={{clubAId}}&status=SCHEDULED)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 200', function () {",
+                      "  pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Returns paginated Club A SCHEDULED session without leaking PRIVATE autonomous sessions', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.total).to.eql(1);",
+                      "  pm.expect(body.items).to.be.an('array').with.lengthOf(1);",
+                      "  pm.expect(body.items[0].id).to.eql(pm.collectionVariables.get('clubASessionId'));",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{athlete1Token}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/training/sessions?organizationId={{clubAId}}&status=SCHEDULED&limit=20&offset=0",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "training",
+                    "sessions"
+                  ],
+                  "query": [
+                    {
+                      "key": "organizationId",
+                      "value": "{{clubAId}}"
+                    },
+                    {
+                      "key": "status",
+                      "value": "SCHEDULED"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "20"
+                    },
+                    {
+                      "key": "offset",
+                      "value": "0"
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "[Negative] Rival Coach Lists Club A Sessions -> 403 INSUFFICIENT_ORG_ROLE",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 403', function () {",
+                      "  pm.response.to.have.status(403);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('ErrorResponseBody matches INSUFFICIENT_ORG_ROLE (403)', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.statusCode).to.eql(403);",
+                      "  pm.expect(body.code).to.eql('INSUFFICIENT_ORG_ROLE');",
+                      "  pm.expect(body.message).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.correlationId).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.timestamp).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.path).to.be.a('string').and.include('/api/v1/');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{rivalCoachToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/training/sessions?organizationId={{clubAId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "training",
+                    "sessions"
+                  ],
+                  "query": [
+                    {
+                      "key": "organizationId",
+                      "value": "{{clubAId}}"
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "[Negative] Rival Coach Reads Club A Session Detail -> 404 TRAINING_SESSION_NOT_FOUND",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 404', function () {",
+                      "  pm.response.to.have.status(404);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('ErrorResponseBody matches TRAINING_SESSION_NOT_FOUND (404)', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.statusCode).to.eql(404);",
+                      "  pm.expect(body.code).to.eql('TRAINING_SESSION_NOT_FOUND');",
+                      "  pm.expect(body.message).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.correlationId).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.timestamp).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.path).to.be.a('string').and.include('/api/v1/');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{rivalCoachToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/training/sessions/{{clubASessionId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "training",
+                    "sessions",
+                    "{{clubASessionId}}"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "[Negative] Club A Coach Reads Athlete 1 PRIVATE Autonomous Session -> 404 TRAINING_SESSION_NOT_FOUND",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 404', function () {",
+                      "  pm.response.to.have.status(404);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('ErrorResponseBody matches TRAINING_SESSION_NOT_FOUND (404)', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.statusCode).to.eql(404);",
+                      "  pm.expect(body.code).to.eql('TRAINING_SESSION_NOT_FOUND');",
+                      "  pm.expect(body.message).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.correlationId).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.timestamp).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.path).to.be.a('string').and.include('/api/v1/');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{clubCoachToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/training/sessions/{{athlete1PrivateSessionId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "training",
+                    "sessions",
+                    "{{athlete1PrivateSessionId}}"
+                  ]
+                },
+                "description": "Even an athlete’s active club coach cannot read autonomous `PRIVATE` sessions owned by that athlete."
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "03.3 - Two-Step Attendance (RSVP -> Roll-Call), Lifecycle & sRPE Load",
+          "description": "Covers `PUT /training/sessions/{id}/attendances/me/rsvp`, `PUT /training/sessions/{id}/attendances`, `PUT /training/sessions/{id}/attendances/me/fatigue`, and `PATCH /training/sessions/{id}` status transitions (`SCHEDULED -> IN_PROGRESS -> COMPLETED`).",
+          "item": [
+            {
+              "name": "Athlete 1 Submits Pre-Session RSVP (GOING)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 200', function () {",
+                      "  pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Athlete 1 RSVP recorded as GOING with timestamp', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.athleteId).to.eql(pm.collectionVariables.get('athlete1ProfileId'));",
+                      "  pm.expect(body.rsvpStatus).to.eql('GOING');",
+                      "  pm.expect(body.rsvpAt).to.not.be.null;",
+                      "  pm.expect(body.actualStatus).to.be.null;",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{athlete1Token}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"rsvpStatus\": \"GOING\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/training/sessions/{{clubASessionId}}/attendances/me/rsvp",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "training",
+                    "sessions",
+                    "{{clubASessionId}}",
+                    "attendances",
+                    "me",
+                    "rsvp"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Athlete 2 Submits Pre-Session RSVP (GOING)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 200', function () {",
+                      "  pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Athlete 2 RSVP recorded as GOING', function () {",
+                      "  pm.expect(pm.response.json().rsvpStatus).to.eql('GOING');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{athlete2Token}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"rsvpStatus\": \"GOING\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/training/sessions/{{clubASessionId}}/attendances/me/rsvp",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "training",
+                    "sessions",
+                    "{{clubASessionId}}",
+                    "attendances",
+                    "me",
+                    "rsvp"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "[Negative] Submit RSVP on Autonomous Session -> 422 RSVP_NOT_APPLICABLE",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 422', function () {",
+                      "  pm.response.to.have.status(422);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('ErrorResponseBody matches RSVP_NOT_APPLICABLE (422)', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.statusCode).to.eql(422);",
+                      "  pm.expect(body.code).to.eql('RSVP_NOT_APPLICABLE');",
+                      "  pm.expect(body.message).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.correlationId).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.timestamp).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.path).to.be.a('string').and.include('/api/v1/');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{athlete1Token}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"rsvpStatus\": \"GOING\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/training/sessions/{{athlete1PrivateSessionId}}/attendances/me/rsvp",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "training",
+                    "sessions",
+                    "{{athlete1PrivateSessionId}}",
+                    "attendances",
+                    "me",
+                    "rsvp"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "[Negative] Athlete 1 Reports Fatigue Before Coach Confirms PRESENT -> 422 ATTENDANCE_NOT_PRESENT",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 422', function () {",
+                      "  pm.response.to.have.status(422);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('ErrorResponseBody matches ATTENDANCE_NOT_PRESENT (422)', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.statusCode).to.eql(422);",
+                      "  pm.expect(body.code).to.eql('ATTENDANCE_NOT_PRESENT');",
+                      "  pm.expect(body.message).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.correlationId).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.timestamp).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.path).to.be.a('string').and.include('/api/v1/');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{athlete1Token}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"rpeFatigue\": 9,\n  \"athleteNotes\": \"Intento prematuro sin asistencia confirmada\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/training/sessions/{{clubASessionId}}/attendances/me/fatigue",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "training",
+                    "sessions",
+                    "{{clubASessionId}}",
+                    "attendances",
+                    "me",
+                    "fatigue"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Transition Club A Session Status SCHEDULED -> IN_PROGRESS",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 200', function () {",
+                      "  pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Session transitioned to IN_PROGRESS', function () {",
+                      "  pm.expect(pm.response.json().status).to.eql('IN_PROGRESS');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{clubCoachToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"IN_PROGRESS\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/training/sessions/{{clubASessionId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "training",
+                    "sessions",
+                    "{{clubASessionId}}"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "[Negative] Submit RSVP After Session Started (IN_PROGRESS) -> 409 SESSION_NOT_OPEN_FOR_RSVP",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 409', function () {",
+                      "  pm.response.to.have.status(409);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('ErrorResponseBody matches SESSION_NOT_OPEN_FOR_RSVP (409)', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.statusCode).to.eql(409);",
+                      "  pm.expect(body.code).to.eql('SESSION_NOT_OPEN_FOR_RSVP');",
+                      "  pm.expect(body.message).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.correlationId).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.timestamp).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.path).to.be.a('string').and.include('/api/v1/');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{athlete1Token}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"rsvpStatus\": \"NOT_GOING\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/training/sessions/{{clubASessionId}}/attendances/me/rsvp",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "training",
+                    "sessions",
+                    "{{clubASessionId}}",
+                    "attendances",
+                    "me",
+                    "rsvp"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "[Negative] Athlete Attempts to Confirm Roll-Call Attendances -> 403 SESSION_MANAGEMENT_DENIED",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 403', function () {",
+                      "  pm.response.to.have.status(403);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('ErrorResponseBody matches SESSION_MANAGEMENT_DENIED (403)', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.statusCode).to.eql(403);",
+                      "  pm.expect(body.code).to.eql('SESSION_MANAGEMENT_DENIED');",
+                      "  pm.expect(body.message).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.correlationId).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.timestamp).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.path).to.be.a('string').and.include('/api/v1/');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{athlete1Token}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"items\": [\n    {\n      \"athleteId\": \"{{athlete1ProfileId}}\",\n      \"actualStatus\": \"PRESENT\"\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/training/sessions/{{clubASessionId}}/attendances",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "training",
+                    "sessions",
+                    "{{clubASessionId}}",
+                    "attendances"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Coach Confirms Batch Roll-Call Attendances (Athlete 1 & Athlete 2 PRESENT)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 200', function () {",
+                      "  pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Both Club A athletes confirmed PRESENT by Club A Coach', function () {",
+                      "  const list = pm.response.json();",
+                      "  pm.expect(list).to.be.an('array').with.lengthOf(2);",
+                      "  pm.expect(list.every((a) => a.actualStatus === 'PRESENT')).to.be.true;",
+                      "  pm.expect(list.every((a) => a.confirmedBy === pm.collectionVariables.get('clubCoachUserId'))).to.be.true;",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{clubCoachToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"items\": [\n    {\n      \"athleteId\": \"{{athlete1ProfileId}}\",\n      \"actualStatus\": \"PRESENT\"\n    },\n    {\n      \"athleteId\": \"{{athlete2ProfileId}}\",\n      \"actualStatus\": \"PRESENT\"\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/training/sessions/{{clubASessionId}}/attendances",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "training",
+                    "sessions",
+                    "{{clubASessionId}}",
+                    "attendances"
+                  ]
+                },
+                "description": "Atomically confirms roll-call attendance (`PRESENT`) for both Club A athletes."
+              },
+              "response": []
+            },
+            {
+              "name": "Transition Club A Session Status IN_PROGRESS -> COMPLETED With Coach Summary",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 200', function () {",
+                      "  pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Session transitioned to COMPLETED with coachSummary saved', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.status).to.eql('COMPLETED');",
+                      "  pm.expect(body.coachSummary).to.include('explosividad');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{clubCoachToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"COMPLETED\",\n  \"coachSummary\": \"Excelente explosividad grupal en los primeros 3 pedalazos\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/training/sessions/{{clubASessionId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "training",
+                    "sessions",
+                    "{{clubASessionId}}"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "[Negative] Invalid Backward Transition COMPLETED -> SCHEDULED -> 409 INVALID_STATUS_TRANSITION",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 409', function () {",
+                      "  pm.response.to.have.status(409);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('ErrorResponseBody matches INVALID_STATUS_TRANSITION (409)', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.statusCode).to.eql(409);",
+                      "  pm.expect(body.code).to.eql('INVALID_STATUS_TRANSITION');",
+                      "  pm.expect(body.message).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.correlationId).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.timestamp).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.path).to.be.a('string').and.include('/api/v1/');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{clubCoachToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"SCHEDULED\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/training/sessions/{{clubASessionId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "training",
+                    "sessions",
+                    "{{clubASessionId}}"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Athlete 1 Reports Post-Session Fatigue (RPE 9 x 60 min -> sRPE 540 & Coach Alert >= 8)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 200', function () {",
+                      "  pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Computes derived sRPE = 540 (RPE 9 * 60 min)', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.rpeFatigue).to.eql(9);",
+                      "  pm.expect(body.srpe).to.eql(540);",
+                      "  pm.expect(body.athleteNotes).to.include('fotocelda');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{athlete1Token}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"rpeFatigue\": 9,\n  \"athleteNotes\": \"Piernas exigidas al máximo en las salidas con fotocelda\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/training/sessions/{{clubASessionId}}/attendances/me/fatigue",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "training",
+                    "sessions",
+                    "{{clubASessionId}}",
+                    "attendances",
+                    "me",
+                    "fatigue"
+                  ]
+                },
+                "description": "Records Borg CR10 `rpeFatigue = 9` on a 60-minute session -> verifies derived `srpe = 540` (`9 * 60`) and seeds a high-fatigue alert (`>= 8`) for Stage P6 coach dashboard."
+              },
+              "response": []
+            },
+            {
+              "name": "Athlete 2 Reports Post-Session Fatigue (RPE 7 x 60 min -> sRPE 420)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 200', function () {",
+                      "  pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Computes derived sRPE = 420 (RPE 7 * 60 min)', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.rpeFatigue).to.eql(7);",
+                      "  pm.expect(body.srpe).to.eql(420);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{athlete2Token}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"rpeFatigue\": 7,\n  \"athleteNotes\": \"Buena cadencia en primera recta\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/training/sessions/{{clubASessionId}}/attendances/me/fatigue",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "training",
+                    "sessions",
+                    "{{clubASessionId}}",
+                    "attendances",
+                    "me",
+                    "fatigue"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Athlete 1 Reports Fatigue on Autonomous PRIVATE Session (RPE 8 x 45 min -> sRPE 360)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 200', function () {",
+                      "  pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Computes derived sRPE = 360 (RPE 8 * 45 min) on PRIVATE session', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.rpeFatigue).to.eql(8);",
+                      "  pm.expect(body.srpe).to.eql(360);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{athlete1Token}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"rpeFatigue\": 8,\n  \"athleteNotes\": \"Trabajo técnico individual intenso\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/training/sessions/{{athlete1PrivateSessionId}}/attendances/me/fatigue",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "training",
+                    "sessions",
+                    "{{athlete1PrivateSessionId}}",
+                    "attendances",
+                    "me",
+                    "fatigue"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Get Club A Session Detail as Athlete 1 (Sees Only Own Attendance)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 200', function () {",
+                      "  pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Athlete viewer only sees their own attendance and sRPE (privacy boundary)', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.attendances).to.be.an('array').with.lengthOf(1);",
+                      "  pm.expect(body.attendances[0].athleteId).to.eql(pm.collectionVariables.get('athlete1ProfileId'));",
+                      "  pm.expect(body.attendances[0].srpe).to.eql(540);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{athlete1Token}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/training/sessions/{{clubASessionId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "training",
+                    "sessions",
+                    "{{clubASessionId}}"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Get Club A Session Detail as Club A Coach (Sees All 2 Attendances)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 200', function () {",
+                      "  pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Coach viewer sees full roster attendances with derived sRPE values', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.attendances).to.be.an('array').with.lengthOf(2);",
+                      "  const srpeValues = body.attendances.map((a) => a.srpe).sort((a, b) => a - b);",
+                      "  pm.expect(srpeValues).to.eql([420, 540]);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{clubCoachToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/training/sessions/{{clubASessionId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "training",
+                    "sessions",
+                    "{{clubASessionId}}"
+                  ]
+                }
               },
               "response": []
             }
