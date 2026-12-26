@@ -26,7 +26,10 @@
     "db:down": "docker compose down",
     "migration:run": "nest build && typeorm migration:run -d dist/database/data-source.js",
     "migration:revert": "nest build && typeorm migration:revert -d dist/database/data-source.js",
-    "migration:show": "nest build && typeorm migration:show -d dist/database/data-source.js"
+    "migration:show": "nest build && typeorm migration:show -d dist/database/data-source.js",
+    "openapi:generate": "nest build && node scripts/generate-openapi.mjs",
+    "postman:build": "node scripts/postman/build-collection.mjs",
+    "postman:verify": "nest build && node scripts/postman/verify-collection.mjs"
   },
   "dependencies": {
     "@nestjs/common": "^12.0.1",

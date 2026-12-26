@@ -11,9 +11,9 @@ import { type Observable, tap } from 'rxjs';
 import { DomainError } from '../../domain/errors/domain-error';
 import { resolveDomainErrorStatus } from '../errors/error-response';
 
-interface RequestWithOptionalUser extends Request {
+type RequestWithOptionalUser = Omit<Request, 'user'> & {
   user?: { userId?: string };
-}
+};
 
 @Injectable()
 export class LoggingInterceptor implements NestInterceptor {

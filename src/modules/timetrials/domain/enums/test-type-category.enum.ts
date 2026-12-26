@@ -1,0 +1,8 @@
+export enum TestTypeCategory {
+  FULL_LAP = 'FULL_LAP',
+  STRAIGHT = 'STRAIGHT',
+  HOLESHOT = 'HOLESHOT',
+  GATE_START = 'GATE_START',
+  SPRINT = 'SPRINT',
+  OTHER = 'OTHER',
+}

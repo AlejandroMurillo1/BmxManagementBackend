@@ -68,7 +68,7 @@ package "Schema: iam (Identidad, Organizaciones y RBAC)" #F8FAFC {
     * invited_email : VARCHAR
     * target_role : ENUM(ATHLETE, COACH, PRESIDENT)
     * token : VARCHAR <<UK>>
-    * status : ENUM(PENDING, ACCEPTED, REVOKED, EXPIRED)
+    * status : ENUM(PENDING, ACCEPTED, REVOKED, EXPIRED, DECLINED)
     * expires_at : TIMESTAMP
     * invited_by : UUID <<FK>>
     * created_at : TIMESTAMP

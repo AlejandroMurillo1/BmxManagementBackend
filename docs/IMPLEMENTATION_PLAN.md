@@ -112,7 +112,7 @@ src/modules/<modulo>/
 1. **Cero `any`** (lint `error` + `module-boundaries.spec.ts`). Usar `unknown` + narrowing.
 2. **Imports cross-módulo** solo vía `../../<otro-modulo>` (resuelve `index.ts`) o `../../<otro-modulo>/index`. Prohibido `../../<otro>/domain|application|infrastructure|presentation/...`.
 3. `domain/` no importa `@nestjs/*`, `typeorm`, `express`, `class-validator`, `class-transformer`, ni carpetas `application|infrastructure|presentation`.
-4. `application/` no importa `infrastructure/` (excepto el `*.module.ts` que cablea providers).
+4. `application/` no importa `infrastructure/` (excepto el `*.module.ts` que cablea providers). Además, toda `XxxFacade` (`*.facade.ts`) actúa exclusivamente como punto de entrada público que delega en Application Services (`application/services/*.service.ts`); tiene **prohibido** inyectar o importar repositorios, entidades de dominio o servicios de dominio directamente (`ARCH-09`).
 5. Entidades ORM: referencias cross-contexto como **columna UUID escalar** (`@Column({ name: 'athlete_id', type: 'uuid' })`), nunca `@ManyToOne` hacia entidades de otro módulo. Toda propiedad de relación intra-módulo se tipa con `Relation<X>` (de `typeorm`) para evitar TDZ con SWC.
 6. Nombres de columnas explícitos en snake_case: `@Column({ name: 'first_name' })`. Sin `NamingStrategy`.
 7. Columnas `NUMERIC` usan `NumericTransformer` (`src/shared/infrastructure/typeorm/numeric.transformer.ts`) → `number | null` en TS.
@@ -1562,12 +1562,11 @@ export class EquipmentFacade {
 | Método | Ruta | Body/Query | Respuesta |
 |---|---|---|---|
 | GET | `/equipment/tire-specs` | `?sizeLabel` | 200 `TireSpecResponseDto[]` |
-| POST | `/equipment/gearing/preview` | `GearingPreviewDto { chainringTeeth, rearCogTeeth, rearTireId, crankLengthMm }` | 200 `ComputedGearingResponseDto` |
+| GET | `/equipment/gearing-calculations` | `GearingCalculationQueryDto { chainringTeeth, rearCogTeeth, rearTireId, crankLengthMm }` | 200 `ComputedGearingResponseDto` |
 | GET | `/equipment/bike-setups` | `?includeArchived=false` | 200 `BikeSetupResponseDto[]` (primaria primero, luego `created_at DESC`) |
 | POST | `/equipment/bike-setups` | `CreateBikeSetupDto` | 201 |
 | GET | `/equipment/bike-setups/:bikeSetupId` | — | 200 (404 si no es del atleta: anti-enumeración) |
-| PATCH | `/equipment/bike-setups/:bikeSetupId` | `UpdateBikeSetupDto` | 200 |
-| POST | `/equipment/bike-setups/:bikeSetupId/primary` | — | 200 |
+| PATCH | `/equipment/bike-setups/:bikeSetupId` | `UpdateBikeSetupDto` (incluye promoción primaria `{ isPrimary: true }`) | 200 |
 | DELETE | `/equipment/bike-setups/:bikeSetupId` | — | 204 (archiva: `is_active=false`, `is_primary=false`) |
 
 `CreateBikeSetupDto`: `name` 1..80; `wheelClass` enum; `frame`/`handlebar` ≤ 80; `frameSize` ≤ 20; `handlebarRiseIn` 0..15 (2 dec.); `crankLengthMm` 100..200 (máx. 1 decimal); `chainringTeeth` int 20..60; `rearCogTeeth` int 10..25; `rearTireId` UUID; `frontTireId?` UUID; `defaultPsiFront?`/`defaultPsiRear?` 10..150 (2 dec.); `isPrimary?` boolean. `BikeSetupResponseDto` incluye `computedGearing`.
@@ -1933,10 +1932,9 @@ export class TrainingFacade {
 | POST | `/training/sessions` | §3.4 | 201 `TrainingSessionResponseDto` (con asistencias visibles) |
 | GET | `/training/sessions` | `ListTrainingSessionsQueryDto { organizationId?, from?, to?, status?, limit, offset }` | 200 `Paginated` (orden `scheduled_at DESC, id DESC`) |
 | GET | `/training/sessions/:sessionId` | Regla de lectura | 200 (incluye `srpe` por asistencia) |
-| PATCH | `/training/sessions/:sessionId` | `canManage` | 200 |
-| POST | `/training/sessions/:sessionId/status` | `canManage` · `{ status }` | 200 |
-| PUT | `/training/sessions/:sessionId/rsvp` | Atleta participante · `{ rsvpStatus: GOING \| NOT_GOING }` | 200 |
+| PATCH | `/training/sessions/:sessionId` | `canManage` · campos parciales y/o transición `{ status }` | 200 |
 | PUT | `/training/sessions/:sessionId/attendances` | Staff · `{ items: [{ athleteId, actualStatus }] }` (1..200, `athleteId` únicos) | 200 lista |
+| PUT | `/training/sessions/:sessionId/attendances/me/rsvp` | Atleta participante · `{ rsvpStatus: GOING \| NOT_GOING }` | 200 |
 | PUT | `/training/sessions/:sessionId/attendances/me/fatigue` | Atleta · `{ rpeFatigue: 1..10, athleteNotes?: ≤1000 }` | 200 |
 
 `canManage`: sesión de org → staff de la org; autónoma → `createdBy === actor`.
@@ -2466,10 +2464,11 @@ export interface RoundRecordedEvent {
 | POST | `/timetrials/tracks` | JWT | `CreateTrackDto` | 201 (`isVerified: false`) |
 | GET | `/timetrials/test-types` | JWT | `?organizationId` (si se pasa, valida membresía activa) | 200 (globales + de la org) |
 | POST | `/timetrials/test-types` | `@OrgRoles([COACH, PRESIDENT], { source: 'body', key: 'organizationId' })` | `CreateTestTypeDto` | 201 |
-| POST | `/timetrials/sync` | JWT | `SyncTimeTrialsDto` | 200 `SyncTimeTrialsResponseDto` |
+| POST | `/timetrials/sessions/:sessionId/blocks` | JWT (escritura en sesión activa no cancelada) | `CreateTimeTrialBlockDto` | 201 `TimeTrialBlockSummaryResponseDto` |
 | GET | `/timetrials/sessions/:sessionId/blocks` | JWT (lectura de sesión + filtrado de rondas por `IamFacade.canReadAthleteRecord`) | — | 200 `TimeTrialBlockResponseDto[]` |
+| POST | `/timetrials/blocks/:blockId/rounds` | JWT (atleta propio o staff sobre atleta activo) | `RecordTimeTrialRoundDto` | 201 `TimeTrialRoundResponseDto` (`bike_snapshot` inmutable) |
 | GET | `/timetrials/athletes/:athleteId/rounds` | `@AthleteAccess('READ')` | `ListRoundsQueryDto { trackId?, testTypeId?, from?, to?, includeInvalid?, limit, offset }` | 200 `Paginated<TimeTrialRoundResponseDto>` (filtrado por `@AthleteScope()`) |
-| POST | `/timetrials/rounds/:roundId/invalidate` | JWT (dueño o staff de la org de la sesión) | `InvalidateRoundDto { reason }` | 200 `TimeTrialRoundResponseDto` |
+| PATCH | `/timetrials/rounds/:roundId` | JWT (dueño o staff de la org de la sesión) | `InvalidateRoundDto { isValid: false, invalidationReason }` | 200 `TimeTrialRoundResponseDto` |
 
 ### 4.6 Orden TDD estricto
 
