@@ -5,6 +5,7 @@ import { buildStageP2Folder } from './stages/p2-equipment.mjs';
 import { buildStageP3Folder } from './stages/p3-training.mjs';
 import { buildStageP4Folder } from './stages/p4-timetrials.mjs';
 import { buildStageP5Folder } from './stages/p5-physical.mjs';
+import { buildStageP6Folder } from './stages/p6-analytics.mjs';
 
 const COLLECTION_VARIABLES = [
   { key: 'runId', value: 'local-init' },
@@ -180,6 +181,7 @@ const collection = {
     buildStageP3Folder(),
     buildStageP4Folder(),
     buildStageP5Folder(),
+    buildStageP6Folder(),
   ],
 };
 
