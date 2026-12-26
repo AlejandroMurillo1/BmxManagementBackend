@@ -295,6 +295,38 @@
     {
       "key": "athlete1PrivateRoundId",
       "value": ""
+    },
+    {
+      "key": "preWeighInDate",
+      "value": ""
+    },
+    {
+      "key": "weighInDate",
+      "value": ""
+    },
+    {
+      "key": "postWeighInDate",
+      "value": ""
+    },
+    {
+      "key": "futureRecordedDate",
+      "value": ""
+    },
+    {
+      "key": "clubACustomExerciseId",
+      "value": ""
+    },
+    {
+      "key": "athlete1BodyMeasurementId",
+      "value": ""
+    },
+    {
+      "key": "athlete1BackSquatOneRmId",
+      "value": ""
+    },
+    {
+      "key": "athlete1DeadliftOneRmId",
+      "value": ""
     }
   ],
   "item": [
@@ -9096,6 +9128,1101 @@
                     "athletes",
                     "{{athlete1ProfileId}}",
                     "rounds"
+                  ]
+                }
+              },
+              "response": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "05 - Physical",
+      "description": "Validates global and organization-custom physical exercises, anthropometric body measurements (`extraMetrics` JSONB), 1RM strength records with automatic coach verification, and historical `relativeStrengthRatio` derivation.",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const currentRunId = pm.collectionVariables.get('runId') || 'init';",
+              "if (pm.collectionVariables.get('physicalDatesInitializedForRun') !== currentRunId) {",
+              "  const nowMs = Date.now();",
+              "  const dayMs = 24 * 60 * 60 * 1000;",
+              "  const toDateOnly = (ms) => new Date(ms).toISOString().slice(0, 10);",
+              "  pm.collectionVariables.set('preWeighInDate', toDateOnly(nowMs - 15 * dayMs));",
+              "  pm.collectionVariables.set('weighInDate', toDateOnly(nowMs - 5 * dayMs));",
+              "  pm.collectionVariables.set('postWeighInDate', toDateOnly(nowMs - 1 * dayMs));",
+              "  pm.collectionVariables.set('futureRecordedDate', toDateOnly(nowMs + 10 * dayMs));",
+              "  pm.collectionVariables.set('physicalDatesInitializedForRun', currentRunId);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "item": [
+        {
+          "name": "05.1 - Exercises Catalog & Anthropometric Body Measurements",
+          "description": "Covers `GET /physical/exercises`, `POST /physical/exercises`, `POST /physical/athletes/{id}/body-measurements`, and `GET /physical/athletes/{id}/body-measurements`.",
+          "item": [
+            {
+              "name": "List System Default Exercises Catalog (5 Seeded BMX Strength Exercises)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 200', function () {",
+                      "  pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Returns at least 5 global strength/power exercises including Sentadilla Trasera', function () {",
+                      "  const list = pm.response.json();",
+                      "  pm.expect(list).to.be.an('array');",
+                      "  pm.expect(list.length).to.be.at.least(5);",
+                      "  pm.expect(list.every((ex) => ex.isSystemDefault === true)).to.be.true;",
+                      "  const squat = list.find((ex) => ex.id === pm.environment.get('seededExerciseBackSquatId'));",
+                      "  pm.expect(squat).to.not.be.undefined;",
+                      "  pm.expect(squat.category).to.eql('STRENGTH');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{athlete1Token}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/physical/exercises",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "physical",
+                    "exercises"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "[Negative] Athlete Attempts to Create Organization Custom Exercise -> 403 INSUFFICIENT_ORG_ROLE",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 403', function () {",
+                      "  pm.response.to.have.status(403);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('ErrorResponseBody matches INSUFFICIENT_ORG_ROLE (403)', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.statusCode).to.eql(403);",
+                      "  pm.expect(body.code).to.eql('INSUFFICIENT_ORG_ROLE');",
+                      "  pm.expect(body.message).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.correlationId).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.timestamp).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.path).to.be.a('string').and.include('/api/v1/');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{athlete1Token}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"organizationId\": \"{{clubAId}}\",\n  \"name\": \"Salto No Autorizado\",\n  \"category\": \"PLYOMETRICS\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/physical/exercises",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "physical",
+                    "exercises"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Create Club A Custom Plyometric Exercise (Salto al Cajón 95cm)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 201', function () {",
+                      "  pm.response.to.have.status(201);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Club A custom exercise created with isSystemDefault=false', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.organizationId).to.eql(pm.collectionVariables.get('clubAId'));",
+                      "  pm.expect(body.isSystemDefault).to.eql(false);",
+                      "  pm.collectionVariables.set('clubACustomExerciseId', body.id);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{clubCoachToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"organizationId\": \"{{clubAId}}\",\n  \"name\": \"Salto al Cajón 95cm {{runId}}\",\n  \"category\": \"PLYOMETRICS\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/physical/exercises",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "physical",
+                    "exercises"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "[Negative] Create Duplicate Organization Exercise (Case-Insensitive) -> 409 EXERCISE_ALREADY_EXISTS",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 409', function () {",
+                      "  pm.response.to.have.status(409);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('ErrorResponseBody matches EXERCISE_ALREADY_EXISTS (409)', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.statusCode).to.eql(409);",
+                      "  pm.expect(body.code).to.eql('EXERCISE_ALREADY_EXISTS');",
+                      "  pm.expect(body.message).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.correlationId).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.timestamp).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.path).to.be.a('string').and.include('/api/v1/');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{clubCoachToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"organizationId\": \"{{clubAId}}\",\n  \"name\": \"  salto al cajón 95cm {{runId}}  \",\n  \"category\": \"PLYOMETRICS\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/physical/exercises",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "physical",
+                    "exercises"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "List Exercises Scoped to Club A (Global Defaults + Club Custom)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 200', function () {",
+                      "  pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Includes 5 system defaults plus Club A custom plyometric exercise', function () {",
+                      "  const list = pm.response.json();",
+                      "  pm.expect(list.length).to.be.at.least(6);",
+                      "  const custom = list.find((ex) => ex.id === pm.collectionVariables.get('clubACustomExerciseId'));",
+                      "  pm.expect(custom).to.not.be.undefined;",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{athlete1Token}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/physical/exercises?organizationId={{clubAId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "physical",
+                    "exercises"
+                  ],
+                  "query": [
+                    {
+                      "key": "organizationId",
+                      "value": "{{clubAId}}"
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "[Negative] Record Body Measurement With Future Date -> 422 INVALID_RECORDED_DATE",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 422', function () {",
+                      "  pm.response.to.have.status(422);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('ErrorResponseBody matches INVALID_RECORDED_DATE (422)', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.statusCode).to.eql(422);",
+                      "  pm.expect(body.code).to.eql('INVALID_RECORDED_DATE');",
+                      "  pm.expect(body.message).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.correlationId).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.timestamp).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.path).to.be.a('string').and.include('/api/v1/');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{athlete1Token}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"weightKg\": 70,\n  \"recordedAt\": \"{{futureRecordedDate}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/physical/athletes/{{athlete1ProfileId}}/body-measurements",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "physical",
+                    "athletes",
+                    "{{athlete1ProfileId}}",
+                    "body-measurements"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Record Athlete 1 Anthropometric Body Measurement (70 kg · 176 cm · 10.5% Fat)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 201', function () {",
+                      "  pm.response.to.have.status(201);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Body measurement recorded with extraMetrics and stored in athlete1BodyMeasurementId', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.weightKg).to.eql(70);",
+                      "  pm.expect(body.heightCm).to.eql(176);",
+                      "  pm.expect(body.bodyFatPct).to.eql(10.5);",
+                      "  pm.expect(body.extraMetrics.wingspanCm).to.eql(178);",
+                      "  pm.collectionVariables.set('athlete1BodyMeasurementId', body.id);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{clubCoachToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"weightKg\": 70,\n  \"heightCm\": 176,\n  \"bodyFatPct\": 10.5,\n  \"extraMetrics\": {\n    \"wingspanCm\": 178,\n    \"thighGirthCm\": 58.5\n  },\n  \"recordedAt\": \"{{weighInDate}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/physical/athletes/{{athlete1ProfileId}}/body-measurements",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "physical",
+                    "athletes",
+                    "{{athlete1ProfileId}}",
+                    "body-measurements"
+                  ]
+                },
+                "description": "Records Athlete 1’s official 70 kg weigh-in used to derive historical `relativeStrengthRatio` (`1RM / bodyWeightKg`) on subsequent strength tests."
+              },
+              "response": []
+            },
+            {
+              "name": "Selección S Coach Lists Athlete 1 Body Measurements (SELECTION > CLUB)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 200', function () {",
+                      "  pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Selección S Coach reads Athlete 1 anthropometric history', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.total).to.eql(1);",
+                      "  pm.expect(body.items[0].weightKg).to.eql(70);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{selectionCoachToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/physical/athletes/{{athlete1ProfileId}}/body-measurements?limit=10&offset=0",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "physical",
+                    "athletes",
+                    "{{athlete1ProfileId}}",
+                    "body-measurements"
+                  ],
+                  "query": [
+                    {
+                      "key": "limit",
+                      "value": "10"
+                    },
+                    {
+                      "key": "offset",
+                      "value": "0"
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "[Negative] Rival Club B Coach Reads Athlete 1 Body Measurements -> 403 ATHLETE_ACCESS_DENIED",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 403', function () {",
+                      "  pm.response.to.have.status(403);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('ErrorResponseBody matches ATHLETE_ACCESS_DENIED (403)', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.statusCode).to.eql(403);",
+                      "  pm.expect(body.code).to.eql('ATHLETE_ACCESS_DENIED');",
+                      "  pm.expect(body.message).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.correlationId).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.timestamp).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.path).to.be.a('string').and.include('/api/v1/');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{rivalCoachToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/physical/athletes/{{athlete1ProfileId}}/body-measurements",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "physical",
+                    "athletes",
+                    "{{athlete1ProfileId}}",
+                    "body-measurements"
+                  ]
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "05.2 - 1RM Strength Records, Auto-Verification & Historical Relative Strength",
+          "description": "Covers `POST /physical/athletes/{id}/one-rms` and `GET /physical/athletes/{id}/one-rms`, verifying `isVerified = false` on self-records, automatic `isVerified = true` when recorded by active staff, and historical `relativeStrengthRatio = round(1RM / latestWeightOnOrBeforeDate, 2)` (`null` when no prior weigh-in exists).",
+          "item": [
+            {
+              "name": "Record Athlete 1 Power Clean Prior to First Weigh-In -> relativeStrengthRatio: null",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 201', function () {",
+                      "  pm.response.to.have.status(201);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Pre-weigh-in 1RM yields relativeStrengthRatio=null and isVerified=false', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.weightKg).to.eql(95);",
+                      "  pm.expect(body.isVerified).to.eql(false);",
+                      "  pm.expect(body.relativeStrengthRatio).to.be.null;",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{athlete1Token}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"exerciseId\": \"{{seededExercisePowerCleanId}}\",\n  \"weightKg\": 95,\n  \"measurementMethod\": \"DIRECT_TEST\",\n  \"recordedAt\": \"{{preWeighInDate}}\",\n  \"notes\": \"Test previo al primer pesaje antropométrico\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/physical/athletes/{{athlete1ProfileId}}/one-rms",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "physical",
+                    "athletes",
+                    "{{athlete1ProfileId}}",
+                    "one-rms"
+                  ]
+                },
+                "description": "Recorded on `{{preWeighInDate}}` (10 days before the first `70 kg` weigh-in) -> verifies `relativeStrengthRatio` is `null` rather than retroactively applying a future body weight."
+              },
+              "response": []
+            },
+            {
+              "name": "Athlete 1 Self-Records Back Squat 140 kg -> isVerified: false & relativeStrengthRatio: 2",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 201', function () {",
+                      "  pm.response.to.have.status(201);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Self-record sets isVerified=false and computes relativeStrengthRatio=2', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.isVerified).to.eql(false);",
+                      "  pm.expect(body.relativeStrengthRatio).to.eql(2);",
+                      "  pm.collectionVariables.set('athlete1BackSquatOneRmId', body.id);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{athlete1Token}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"exerciseId\": \"{{seededExerciseBackSquatId}}\",\n  \"weightKg\": 140,\n  \"measurementMethod\": \"ENCODER\",\n  \"recordedAt\": \"{{postWeighInDate}}\",\n  \"notes\": \"Encoder lineal a velocidad media propulsiva 0.32 m/s\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/physical/athletes/{{athlete1ProfileId}}/one-rms",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "physical",
+                    "athletes",
+                    "{{athlete1ProfileId}}",
+                    "one-rms"
+                  ]
+                },
+                "description": "Self-recorded after the `70 kg` weigh-in -> `isVerified = false` and `relativeStrengthRatio = 140 / 70 = 2`."
+              },
+              "response": []
+            },
+            {
+              "name": "Club A Coach Records Athlete 1 Deadlift 161 kg -> Auto-Verified & relativeStrengthRatio: 2.3",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 201', function () {",
+                      "  pm.response.to.have.status(201);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Coach-recorded 1RM sets isVerified=true and computes relativeStrengthRatio=2.3', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.isVerified).to.eql(true);",
+                      "  pm.expect(body.relativeStrengthRatio).to.eql(2.3);",
+                      "  pm.collectionVariables.set('athlete1DeadliftOneRmId', body.id);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{clubCoachToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"exerciseId\": \"{{seededExerciseDeadliftId}}\",\n  \"weightKg\": 161,\n  \"measurementMethod\": \"DIRECT_TEST\",\n  \"recordedAt\": \"{{postWeighInDate}}\",\n  \"notes\": \"Evaluación oficial de fuerza máxima Club A\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/physical/athletes/{{athlete1ProfileId}}/one-rms",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "physical",
+                    "athletes",
+                    "{{athlete1ProfileId}}",
+                    "one-rms"
+                  ]
+                },
+                "description": "Recorded by Athlete 1’s active Club A coach -> automatically marked `isVerified = true` with `relativeStrengthRatio = 161 / 70 = 2.3`."
+              },
+              "response": []
+            },
+            {
+              "name": "[Negative] Record 1RM With Unknown exerciseId -> 404 EXERCISE_NOT_FOUND",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 404', function () {",
+                      "  pm.response.to.have.status(404);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('ErrorResponseBody matches EXERCISE_NOT_FOUND (404)', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.statusCode).to.eql(404);",
+                      "  pm.expect(body.code).to.eql('EXERCISE_NOT_FOUND');",
+                      "  pm.expect(body.message).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.correlationId).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.timestamp).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.path).to.be.a('string').and.include('/api/v1/');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{clubCoachToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"exerciseId\": \"99999999-9999-4999-8999-999999999999\",\n  \"weightKg\": 120,\n  \"measurementMethod\": \"DIRECT_TEST\",\n  \"recordedAt\": \"{{postWeighInDate}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/physical/athletes/{{athlete1ProfileId}}/one-rms",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "physical",
+                    "athletes",
+                    "{{athlete1ProfileId}}",
+                    "one-rms"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "[Negative] Rival Club B Coach Attempts to Record 1RM on Athlete 1 -> 403 ATHLETE_ACCESS_DENIED",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 403', function () {",
+                      "  pm.response.to.have.status(403);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('ErrorResponseBody matches ATHLETE_ACCESS_DENIED (403)', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.statusCode).to.eql(403);",
+                      "  pm.expect(body.code).to.eql('ATHLETE_ACCESS_DENIED');",
+                      "  pm.expect(body.message).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.correlationId).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.timestamp).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.path).to.be.a('string').and.include('/api/v1/');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{rivalCoachToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"exerciseId\": \"{{seededExerciseBackSquatId}}\",\n  \"weightKg\": 130,\n  \"measurementMethod\": \"DIRECT_TEST\",\n  \"recordedAt\": \"{{postWeighInDate}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/physical/athletes/{{athlete1ProfileId}}/one-rms",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "physical",
+                    "athletes",
+                    "{{athlete1ProfileId}}",
+                    "one-rms"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Selección S Coach Lists All Athlete 1 1RMs (3 Records With Historical Ratios)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 200', function () {",
+                      "  pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Returns all 3 1RM records with deduplicated historical relativeStrengthRatio values', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.total).to.eql(3);",
+                      "  const deadlift = body.items.find((r) => r.id === pm.collectionVariables.get('athlete1DeadliftOneRmId'));",
+                      "  const squat = body.items.find((r) => r.id === pm.collectionVariables.get('athlete1BackSquatOneRmId'));",
+                      "  pm.expect(deadlift.isVerified).to.eql(true);",
+                      "  pm.expect(deadlift.relativeStrengthRatio).to.eql(2.3);",
+                      "  pm.expect(squat.isVerified).to.eql(false);",
+                      "  pm.expect(squat.relativeStrengthRatio).to.eql(2);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{selectionCoachToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/physical/athletes/{{athlete1ProfileId}}/one-rms",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "physical",
+                    "athletes",
+                    "{{athlete1ProfileId}}",
+                    "one-rms"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Selección S Coach Lists Verified-Only 1RMs (?verifiedOnly=true)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 200', function () {",
+                      "  pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('verifiedOnly=true returns only the coach-verified Deadlift (161 kg)', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.total).to.eql(1);",
+                      "  pm.expect(body.items[0].id).to.eql(pm.collectionVariables.get('athlete1DeadliftOneRmId'));",
+                      "  pm.expect(body.items[0].isVerified).to.eql(true);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{selectionCoachToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/physical/athletes/{{athlete1ProfileId}}/one-rms?verifiedOnly=true",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "physical",
+                    "athletes",
+                    "{{athlete1ProfileId}}",
+                    "one-rms"
+                  ],
+                  "query": [
+                    {
+                      "key": "verifiedOnly",
+                      "value": "true"
+                    }
                   ]
                 }
               },

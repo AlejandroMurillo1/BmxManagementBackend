@@ -4,6 +4,7 @@ import { buildStageP1Folders } from './stages/p1-health-and-iam.mjs';
 import { buildStageP2Folder } from './stages/p2-equipment.mjs';
 import { buildStageP3Folder } from './stages/p3-training.mjs';
 import { buildStageP4Folder } from './stages/p4-timetrials.mjs';
+import { buildStageP5Folder } from './stages/p5-physical.mjs';
 
 const COLLECTION_VARIABLES = [
   { key: 'runId', value: 'local-init' },
@@ -75,6 +76,14 @@ const COLLECTION_VARIABLES = [
   { key: 'athlete2Round1Id', value: '' },
   { key: 'athlete1PrivateBlockId', value: '' },
   { key: 'athlete1PrivateRoundId', value: '' },
+  { key: 'preWeighInDate', value: '' },
+  { key: 'weighInDate', value: '' },
+  { key: 'postWeighInDate', value: '' },
+  { key: 'futureRecordedDate', value: '' },
+  { key: 'clubACustomExerciseId', value: '' },
+  { key: 'athlete1BodyMeasurementId', value: '' },
+  { key: 'athlete1BackSquatOneRmId', value: '' },
+  { key: 'athlete1DeadliftOneRmId', value: '' },
 ];
 
 const ENVIRONMENT = {
@@ -170,6 +179,7 @@ const collection = {
     buildStageP2Folder(),
     buildStageP3Folder(),
     buildStageP4Folder(),
+    buildStageP5Folder(),
   ],
 };
 

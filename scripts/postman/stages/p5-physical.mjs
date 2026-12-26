@@ -1,0 +1,316 @@
+import {
+  createFolder,
+  createRequest,
+  expectErrorEnvelope,
+  expectStatusAndCorrelation,
+} from '../helpers.mjs';
+
+const INIT_PHYSICAL_DATES_PREREQUEST = [
+  "const currentRunId = pm.collectionVariables.get('runId') || 'init';",
+  "if (pm.collectionVariables.get('physicalDatesInitializedForRun') !== currentRunId) {",
+  '  const nowMs = Date.now();',
+  '  const dayMs = 24 * 60 * 60 * 1000;',
+  '  const toDateOnly = (ms) => new Date(ms).toISOString().slice(0, 10);',
+  "  pm.collectionVariables.set('preWeighInDate', toDateOnly(nowMs - 15 * dayMs));",
+  "  pm.collectionVariables.set('weighInDate', toDateOnly(nowMs - 5 * dayMs));",
+  "  pm.collectionVariables.set('postWeighInDate', toDateOnly(nowMs - 1 * dayMs));",
+  "  pm.collectionVariables.set('futureRecordedDate', toDateOnly(nowMs + 10 * dayMs));",
+  "  pm.collectionVariables.set('physicalDatesInitializedForRun', currentRunId);",
+  '}',
+];
+
+export function buildStageP5Folder() {
+  const exercisesAndMeasurementsSubfolder = createFolder({
+    name: '05.1 - Exercises Catalog & Anthropometric Body Measurements',
+    description:
+      'Covers `GET /physical/exercises`, `POST /physical/exercises`, `POST /physical/athletes/{id}/body-measurements`, and `GET /physical/athletes/{id}/body-measurements`.',
+    items: [
+      createRequest({
+        name: 'List System Default Exercises Catalog (5 Seeded BMX Strength Exercises)',
+        method: 'GET',
+        path: '/api/v1/physical/exercises',
+        tokenVar: 'athlete1Token',
+        tests: [
+          ...expectStatusAndCorrelation(200),
+          "pm.test('Returns at least 5 global strength/power exercises including Sentadilla Trasera', function () {",
+          '  const list = pm.response.json();',
+          "  pm.expect(list).to.be.an('array');",
+          '  pm.expect(list.length).to.be.at.least(5);',
+          '  pm.expect(list.every((ex) => ex.isSystemDefault === true)).to.be.true;',
+          "  const squat = list.find((ex) => ex.id === pm.environment.get('seededExerciseBackSquatId'));",
+          '  pm.expect(squat).to.not.be.undefined;',
+          "  pm.expect(squat.category).to.eql('STRENGTH');",
+          '});',
+        ],
+      }),
+      createRequest({
+        name: '[Negative] Athlete Attempts to Create Organization Custom Exercise -> 403 INSUFFICIENT_ORG_ROLE',
+        method: 'POST',
+        path: '/api/v1/physical/exercises',
+        tokenVar: 'athlete1Token',
+        body: {
+          organizationId: '{{clubAId}}',
+          name: 'Salto No Autorizado',
+          category: 'PLYOMETRICS',
+        },
+        tests: expectErrorEnvelope(403, 'INSUFFICIENT_ORG_ROLE'),
+      }),
+      createRequest({
+        name: 'Create Club A Custom Plyometric Exercise (Salto al Cajón 95cm)',
+        method: 'POST',
+        path: '/api/v1/physical/exercises',
+        tokenVar: 'clubCoachToken',
+        body: {
+          organizationId: '{{clubAId}}',
+          name: 'Salto al Cajón 95cm {{runId}}',
+          category: 'PLYOMETRICS',
+        },
+        tests: [
+          ...expectStatusAndCorrelation(201),
+          "pm.test('Club A custom exercise created with isSystemDefault=false', function () {",
+          '  const body = pm.response.json();',
+          "  pm.expect(body.organizationId).to.eql(pm.collectionVariables.get('clubAId'));",
+          '  pm.expect(body.isSystemDefault).to.eql(false);',
+          "  pm.collectionVariables.set('clubACustomExerciseId', body.id);",
+          '});',
+        ],
+      }),
+      createRequest({
+        name: '[Negative] Create Duplicate Organization Exercise (Case-Insensitive) -> 409 EXERCISE_ALREADY_EXISTS',
+        method: 'POST',
+        path: '/api/v1/physical/exercises',
+        tokenVar: 'clubCoachToken',
+        body: {
+          organizationId: '{{clubAId}}',
+          name: '  salto al cajón 95cm {{runId}}  ',
+          category: 'PLYOMETRICS',
+        },
+        tests: expectErrorEnvelope(409, 'EXERCISE_ALREADY_EXISTS'),
+      }),
+      createRequest({
+        name: 'List Exercises Scoped to Club A (Global Defaults + Club Custom)',
+        method: 'GET',
+        path: '/api/v1/physical/exercises?organizationId={{clubAId}}',
+        tokenVar: 'athlete1Token',
+        tests: [
+          ...expectStatusAndCorrelation(200),
+          "pm.test('Includes 5 system defaults plus Club A custom plyometric exercise', function () {",
+          '  const list = pm.response.json();',
+          '  pm.expect(list.length).to.be.at.least(6);',
+          "  const custom = list.find((ex) => ex.id === pm.collectionVariables.get('clubACustomExerciseId'));",
+          '  pm.expect(custom).to.not.be.undefined;',
+          '});',
+        ],
+      }),
+      createRequest({
+        name: '[Negative] Record Body Measurement With Future Date -> 422 INVALID_RECORDED_DATE',
+        method: 'POST',
+        path: '/api/v1/physical/athletes/{{athlete1ProfileId}}/body-measurements',
+        tokenVar: 'athlete1Token',
+        body: {
+          weightKg: 70,
+          recordedAt: '{{futureRecordedDate}}',
+        },
+        tests: expectErrorEnvelope(422, 'INVALID_RECORDED_DATE'),
+      }),
+      createRequest({
+        name: 'Record Athlete 1 Anthropometric Body Measurement (70 kg · 176 cm · 10.5% Fat)',
+        method: 'POST',
+        path: '/api/v1/physical/athletes/{{athlete1ProfileId}}/body-measurements',
+        tokenVar: 'clubCoachToken',
+        description:
+          'Records Athlete 1’s official 70 kg weigh-in used to derive historical `relativeStrengthRatio` (`1RM / bodyWeightKg`) on subsequent strength tests.',
+        body: {
+          weightKg: 70,
+          heightCm: 176,
+          bodyFatPct: 10.5,
+          extraMetrics: {
+            wingspanCm: 178,
+            thighGirthCm: 58.5,
+          },
+          recordedAt: '{{weighInDate}}',
+        },
+        tests: [
+          ...expectStatusAndCorrelation(201),
+          "pm.test('Body measurement recorded with extraMetrics and stored in athlete1BodyMeasurementId', function () {",
+          '  const body = pm.response.json();',
+          '  pm.expect(body.weightKg).to.eql(70);',
+          '  pm.expect(body.heightCm).to.eql(176);',
+          '  pm.expect(body.bodyFatPct).to.eql(10.5);',
+          '  pm.expect(body.extraMetrics.wingspanCm).to.eql(178);',
+          "  pm.collectionVariables.set('athlete1BodyMeasurementId', body.id);",
+          '});',
+        ],
+      }),
+      createRequest({
+        name: 'Selección S Coach Lists Athlete 1 Body Measurements (SELECTION > CLUB)',
+        method: 'GET',
+        path: '/api/v1/physical/athletes/{{athlete1ProfileId}}/body-measurements?limit=10&offset=0',
+        tokenVar: 'selectionCoachToken',
+        tests: [
+          ...expectStatusAndCorrelation(200),
+          "pm.test('Selección S Coach reads Athlete 1 anthropometric history', function () {",
+          '  const body = pm.response.json();',
+          '  pm.expect(body.total).to.eql(1);',
+          '  pm.expect(body.items[0].weightKg).to.eql(70);',
+          '});',
+        ],
+      }),
+      createRequest({
+        name: '[Negative] Rival Club B Coach Reads Athlete 1 Body Measurements -> 403 ATHLETE_ACCESS_DENIED',
+        method: 'GET',
+        path: '/api/v1/physical/athletes/{{athlete1ProfileId}}/body-measurements',
+        tokenVar: 'rivalCoachToken',
+        tests: expectErrorEnvelope(403, 'ATHLETE_ACCESS_DENIED'),
+      }),
+    ],
+  });
+
+  const oneRmSubfolder = createFolder({
+    name: '05.2 - 1RM Strength Records, Auto-Verification & Historical Relative Strength',
+    description:
+      'Covers `POST /physical/athletes/{id}/one-rms` and `GET /physical/athletes/{id}/one-rms`, verifying `isVerified = false` on self-records, automatic `isVerified = true` when recorded by active staff, and historical `relativeStrengthRatio = round(1RM / latestWeightOnOrBeforeDate, 2)` (`null` when no prior weigh-in exists).',
+    items: [
+      createRequest({
+        name: 'Record Athlete 1 Power Clean Prior to First Weigh-In -> relativeStrengthRatio: null',
+        method: 'POST',
+        path: '/api/v1/physical/athletes/{{athlete1ProfileId}}/one-rms',
+        tokenVar: 'athlete1Token',
+        description:
+          'Recorded on `{{preWeighInDate}}` (10 days before the first `70 kg` weigh-in) -> verifies `relativeStrengthRatio` is `null` rather than retroactively applying a future body weight.',
+        body: {
+          exerciseId: '{{seededExercisePowerCleanId}}',
+          weightKg: 95,
+          measurementMethod: 'DIRECT_TEST',
+          recordedAt: '{{preWeighInDate}}',
+          notes: 'Test previo al primer pesaje antropométrico',
+        },
+        tests: [
+          ...expectStatusAndCorrelation(201),
+          "pm.test('Pre-weigh-in 1RM yields relativeStrengthRatio=null and isVerified=false', function () {",
+          '  const body = pm.response.json();',
+          '  pm.expect(body.weightKg).to.eql(95);',
+          '  pm.expect(body.isVerified).to.eql(false);',
+          '  pm.expect(body.relativeStrengthRatio).to.be.null;',
+          '});',
+        ],
+      }),
+      createRequest({
+        name: 'Athlete 1 Self-Records Back Squat 140 kg -> isVerified: false & relativeStrengthRatio: 2',
+        method: 'POST',
+        path: '/api/v1/physical/athletes/{{athlete1ProfileId}}/one-rms',
+        tokenVar: 'athlete1Token',
+        description:
+          'Self-recorded after the `70 kg` weigh-in -> `isVerified = false` and `relativeStrengthRatio = 140 / 70 = 2`.',
+        body: {
+          exerciseId: '{{seededExerciseBackSquatId}}',
+          weightKg: 140,
+          measurementMethod: 'ENCODER',
+          recordedAt: '{{postWeighInDate}}',
+          notes: 'Encoder lineal a velocidad media propulsiva 0.32 m/s',
+        },
+        tests: [
+          ...expectStatusAndCorrelation(201),
+          "pm.test('Self-record sets isVerified=false and computes relativeStrengthRatio=2', function () {",
+          '  const body = pm.response.json();',
+          '  pm.expect(body.isVerified).to.eql(false);',
+          '  pm.expect(body.relativeStrengthRatio).to.eql(2);',
+          "  pm.collectionVariables.set('athlete1BackSquatOneRmId', body.id);",
+          '});',
+        ],
+      }),
+      createRequest({
+        name: 'Club A Coach Records Athlete 1 Deadlift 161 kg -> Auto-Verified & relativeStrengthRatio: 2.3',
+        method: 'POST',
+        path: '/api/v1/physical/athletes/{{athlete1ProfileId}}/one-rms',
+        tokenVar: 'clubCoachToken',
+        description:
+          'Recorded by Athlete 1’s active Club A coach -> automatically marked `isVerified = true` with `relativeStrengthRatio = 161 / 70 = 2.3`.',
+        body: {
+          exerciseId: '{{seededExerciseDeadliftId}}',
+          weightKg: 161,
+          measurementMethod: 'DIRECT_TEST',
+          recordedAt: '{{postWeighInDate}}',
+          notes: 'Evaluación oficial de fuerza máxima Club A',
+        },
+        tests: [
+          ...expectStatusAndCorrelation(201),
+          "pm.test('Coach-recorded 1RM sets isVerified=true and computes relativeStrengthRatio=2.3', function () {",
+          '  const body = pm.response.json();',
+          '  pm.expect(body.isVerified).to.eql(true);',
+          '  pm.expect(body.relativeStrengthRatio).to.eql(2.3);',
+          "  pm.collectionVariables.set('athlete1DeadliftOneRmId', body.id);",
+          '});',
+        ],
+      }),
+      createRequest({
+        name: '[Negative] Record 1RM With Unknown exerciseId -> 404 EXERCISE_NOT_FOUND',
+        method: 'POST',
+        path: '/api/v1/physical/athletes/{{athlete1ProfileId}}/one-rms',
+        tokenVar: 'clubCoachToken',
+        body: {
+          exerciseId: '99999999-9999-4999-8999-999999999999',
+          weightKg: 120,
+          measurementMethod: 'DIRECT_TEST',
+          recordedAt: '{{postWeighInDate}}',
+        },
+        tests: expectErrorEnvelope(404, 'EXERCISE_NOT_FOUND'),
+      }),
+      createRequest({
+        name: '[Negative] Rival Club B Coach Attempts to Record 1RM on Athlete 1 -> 403 ATHLETE_ACCESS_DENIED',
+        method: 'POST',
+        path: '/api/v1/physical/athletes/{{athlete1ProfileId}}/one-rms',
+        tokenVar: 'rivalCoachToken',
+        body: {
+          exerciseId: '{{seededExerciseBackSquatId}}',
+          weightKg: 130,
+          measurementMethod: 'DIRECT_TEST',
+          recordedAt: '{{postWeighInDate}}',
+        },
+        tests: expectErrorEnvelope(403, 'ATHLETE_ACCESS_DENIED'),
+      }),
+      createRequest({
+        name: 'Selección S Coach Lists All Athlete 1 1RMs (3 Records With Historical Ratios)',
+        method: 'GET',
+        path: '/api/v1/physical/athletes/{{athlete1ProfileId}}/one-rms',
+        tokenVar: 'selectionCoachToken',
+        tests: [
+          ...expectStatusAndCorrelation(200),
+          "pm.test('Returns all 3 1RM records with deduplicated historical relativeStrengthRatio values', function () {",
+          '  const body = pm.response.json();',
+          '  pm.expect(body.total).to.eql(3);',
+          "  const deadlift = body.items.find((r) => r.id === pm.collectionVariables.get('athlete1DeadliftOneRmId'));",
+          "  const squat = body.items.find((r) => r.id === pm.collectionVariables.get('athlete1BackSquatOneRmId'));",
+          '  pm.expect(deadlift.isVerified).to.eql(true);',
+          '  pm.expect(deadlift.relativeStrengthRatio).to.eql(2.3);',
+          '  pm.expect(squat.isVerified).to.eql(false);',
+          '  pm.expect(squat.relativeStrengthRatio).to.eql(2);',
+          '});',
+        ],
+      }),
+      createRequest({
+        name: 'Selección S Coach Lists Verified-Only 1RMs (?verifiedOnly=true)',
+        method: 'GET',
+        path: '/api/v1/physical/athletes/{{athlete1ProfileId}}/one-rms?verifiedOnly=true',
+        tokenVar: 'selectionCoachToken',
+        tests: [
+          ...expectStatusAndCorrelation(200),
+          "pm.test('verifiedOnly=true returns only the coach-verified Deadlift (161 kg)', function () {",
+          '  const body = pm.response.json();',
+          '  pm.expect(body.total).to.eql(1);',
+          "  pm.expect(body.items[0].id).to.eql(pm.collectionVariables.get('athlete1DeadliftOneRmId'));",
+          '  pm.expect(body.items[0].isVerified).to.eql(true);',
+          '});',
+        ],
+      }),
+    ],
+  });
+
+  return createFolder({
+    name: '05 - Physical',
+    description:
+      'Validates global and organization-custom physical exercises, anthropometric body measurements (`extraMetrics` JSONB), 1RM strength records with automatic coach verification, and historical `relativeStrengthRatio` derivation.',
+    prerequest: INIT_PHYSICAL_DATES_PREREQUEST,
+    items: [exercisesAndMeasurementsSubfolder, oneRmSubfolder],
+  });
+}
