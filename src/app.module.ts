@@ -10,6 +10,7 @@ import { AppConfigService } from './config/app-config.service';
 import { AppConfigModule } from './config/config.module';
 import { parseEnv } from './config/env.schema';
 import { buildTypeOrmOptions } from './database/typeorm-options.factory';
+import { AnalyticsModule } from './modules/analytics';
 import { EquipmentModule } from './modules/equipment';
 import { IamModule } from './modules/iam';
 import { PhysicalModule } from './modules/physical';
@@ -94,6 +95,7 @@ import { shouldSkipAuthThrottle } from './shared/presentation/throttling/auth-th
     TrainingModule,
     TimeTrialsModule,
     PhysicalModule,
+    AnalyticsModule,
   ],
   providers: [
     {
