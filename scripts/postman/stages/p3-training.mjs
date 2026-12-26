@@ -1,0 +1,582 @@
+import {
+  createFolder,
+  createRequest,
+  expectErrorEnvelope,
+  expectStatusAndCorrelation,
+} from '../helpers.mjs';
+
+const INIT_TRAINING_DATES_PREREQUEST = [
+  "const currentRunId = pm.collectionVariables.get('runId') || 'init';",
+  "if (pm.collectionVariables.get('trainingDatesInitializedForRun') !== currentRunId) {",
+  '  const nowMs = Date.now();',
+  '  const dayMs = 24 * 60 * 60 * 1000;',
+  '  const toDateOnly = (ms) => new Date(ms).toISOString().slice(0, 10);',
+  "  pm.collectionVariables.set('cycleStartDate', toDateOnly(nowMs - 30 * dayMs));",
+  "  pm.collectionVariables.set('cycleEndDate', toDateOnly(nowMs + 60 * dayMs));",
+  "  pm.collectionVariables.set('clubSessionScheduledAt', new Date(nowMs - 2 * 60 * 60 * 1000).toISOString());",
+  "  pm.collectionVariables.set('autonomousSessionScheduledAt', new Date(nowMs - 60 * 60 * 1000).toISOString());",
+  "  pm.collectionVariables.set('trainingDatesInitializedForRun', currentRunId);",
+  '}',
+];
+
+export function buildStageP3Folder() {
+  const cyclesSubfolder = createFolder({
+    name: '03.1 - Training Cycles (Organization & Personal)',
+    description:
+      'Covers `POST /training/cycles`, `GET /training/cycles` (`?organizationId` vs personal), `PATCH /training/cycles/{cycleId}`, date-range invariants, and RBAC.',
+    items: [
+      createRequest({
+        name: '[Negative] Create Training Cycle With endDate < startDate -> 422 INVALID_CYCLE_DATES',
+        method: 'POST',
+        path: '/api/v1/training/cycles',
+        tokenVar: 'clubCoachToken',
+        body: {
+          organizationId: '{{clubAId}}',
+          name: 'Invalid Dates Cycle',
+          startDate: '2026-08-01',
+          endDate: '2026-07-01',
+        },
+        tests: expectErrorEnvelope(422, 'INVALID_CYCLE_DATES'),
+      }),
+      createRequest({
+        name: '[Negative] Athlete Attempts to Create Organization Cycle in Club A -> 403 SESSION_MANAGEMENT_DENIED',
+        method: 'POST',
+        path: '/api/v1/training/cycles',
+        tokenVar: 'athlete1Token',
+        body: {
+          organizationId: '{{clubAId}}',
+          name: 'Unauthorized Athlete Org Cycle',
+          startDate: '{{cycleStartDate}}',
+          endDate: '{{cycleEndDate}}',
+        },
+        tests: expectErrorEnvelope(403, 'SESSION_MANAGEMENT_DENIED'),
+      }),
+      createRequest({
+        name: 'Create Club A Macrocycle (Copa Nacional BMX)',
+        method: 'POST',
+        path: '/api/v1/training/cycles',
+        tokenVar: 'clubCoachToken',
+        description:
+          'Creates Club A’s official training macrocycle managed by the head coach.',
+        body: {
+          organizationId: '{{clubAId}}',
+          name: 'Macrociclo Copa Nacional BMX {{runId}}',
+          startDate: '{{cycleStartDate}}',
+          endDate: '{{cycleEndDate}}',
+          notes: 'Foco inicial en salida de partidor y primera recta',
+        },
+        tests: [
+          ...expectStatusAndCorrelation(201),
+          "pm.test('Club A macrocycle created and stored in clubACycleId', function () {",
+          '  const body = pm.response.json();',
+          "  pm.expect(body.id).to.be.a('string').and.not.be.empty;",
+          "  pm.expect(body.organizationId).to.eql(pm.collectionVariables.get('clubAId'));",
+          "  pm.expect(body.createdBy).to.eql(pm.collectionVariables.get('clubCoachUserId'));",
+          "  pm.collectionVariables.set('clubACycleId', body.id);",
+          '});',
+        ],
+      }),
+      createRequest({
+        name: 'Update Club A Macrocycle Notes via PATCH',
+        method: 'PATCH',
+        path: '/api/v1/training/cycles/{{clubACycleId}}',
+        tokenVar: 'clubCoachToken',
+        body: {
+          notes: 'Foco en Holeshot, cadencia máxima y transferencia de potencia',
+        },
+        tests: [
+          ...expectStatusAndCorrelation(200),
+          "pm.test('Updates macrocycle notes', function () {",
+          '  const body = pm.response.json();',
+          "  pm.expect(body.id).to.eql(pm.collectionVariables.get('clubACycleId'));",
+          "  pm.expect(body.notes).to.include('Holeshot');",
+          '});',
+        ],
+      }),
+      createRequest({
+        name: 'List Club A Training Cycles (?organizationId={{clubAId}})',
+        method: 'GET',
+        path: '/api/v1/training/cycles?organizationId={{clubAId}}',
+        tokenVar: 'athlete1Token',
+        description:
+          'Confirms active club athletes can read their organization’s training cycles.',
+        tests: [
+          ...expectStatusAndCorrelation(200),
+          "pm.test('Lists Club A macrocycle for active club member', function () {",
+          '  const list = pm.response.json();',
+          "  pm.expect(list).to.be.an('array').with.lengthOf(1);",
+          "  pm.expect(list[0].id).to.eql(pm.collectionVariables.get('clubACycleId'));",
+          '});',
+        ],
+      }),
+      createRequest({
+        name: 'Create Athlete 1 Personal Autonomous Cycle',
+        method: 'POST',
+        path: '/api/v1/training/cycles',
+        tokenVar: 'athlete1Token',
+        description:
+          'Creates a personal training cycle (`organizationId = null`) owned by Athlete 1 for autonomous PRIVATE sessions.',
+        body: {
+          name: 'Microciclo Personal Sprints {{runId}}',
+          startDate: '{{cycleStartDate}}',
+          endDate: '{{cycleEndDate}}',
+          notes: 'Sesiones individuales complementarias',
+        },
+        tests: [
+          ...expectStatusAndCorrelation(201),
+          "pm.test('Personal cycle created with organizationId=null', function () {",
+          '  const body = pm.response.json();',
+          '  pm.expect(body.organizationId).to.be.null;',
+          "  pm.collectionVariables.set('athlete1PersonalCycleId', body.id);",
+          '});',
+        ],
+      }),
+      createRequest({
+        name: 'List Athlete 1 Personal Training Cycles (Omit organizationId)',
+        method: 'GET',
+        path: '/api/v1/training/cycles',
+        tokenVar: 'athlete1Token',
+        tests: [
+          ...expectStatusAndCorrelation(200),
+          "pm.test('Returns Athlete 1 personal training cycle', function () {",
+          '  const list = pm.response.json();',
+          "  pm.expect(list).to.be.an('array').with.lengthOf(1);",
+          "  pm.expect(list[0].id).to.eql(pm.collectionVariables.get('athlete1PersonalCycleId'));",
+          '});',
+        ],
+      }),
+      createRequest({
+        name: 'Create Rival Club B Cycle (For Cross-Organization Scope Check)',
+        method: 'POST',
+        path: '/api/v1/training/cycles',
+        tokenVar: 'rivalCoachToken',
+        body: {
+          organizationId: '{{rivalClubId}}',
+          name: 'Ciclo Rival Cali {{runId}}',
+          startDate: '{{cycleStartDate}}',
+          endDate: '{{cycleEndDate}}',
+        },
+        tests: [
+          ...expectStatusAndCorrelation(201),
+          "pm.test('Stored rivalCycleId', function () {",
+          "  pm.collectionVariables.set('rivalCycleId', pm.response.json().id);",
+          '});',
+        ],
+      }),
+    ],
+  });
+
+  const sessionsSubfolder = createFolder({
+    name: '03.2 - Training Sessions (Club A & Autonomous PRIVATE)',
+    description:
+      'Covers `POST /training/sessions`, `GET /training/sessions`, and `GET /training/sessions/{sessionId}`, verifying automatic `PENDING` attendance seeding (`D10`), composite `(cycle_id, organization_id)` scope isolation, and `PRIVATE` autonomous session isolation.',
+    items: [
+      createRequest({
+        name: '[Negative] Create Club A Session With Rival Club Cycle -> 422 CYCLE_SCOPE_MISMATCH',
+        method: 'POST',
+        path: '/api/v1/training/sessions',
+        tokenVar: 'clubCoachToken',
+        body: {
+          organizationId: '{{clubAId}}',
+          cycleId: '{{rivalCycleId}}',
+          trackId: '{{seededTrackCaliId}}',
+          title: 'Invalid Cross-Org Cycle Session',
+          sessionType: 'TIME_TRIAL',
+          scheduledAt: '{{clubSessionScheduledAt}}',
+          durationMinutes: 60,
+        },
+        tests: expectErrorEnvelope(422, 'CYCLE_SCOPE_MISMATCH'),
+      }),
+      createRequest({
+        name: '[Negative] Create Autonomous Session With ORGANIZATION Visibility -> 422 AUTONOMOUS_SESSION_MUST_BE_PRIVATE',
+        method: 'POST',
+        path: '/api/v1/training/sessions',
+        tokenVar: 'athlete1Token',
+        body: {
+          title: 'Invalid Public Autonomous Session',
+          sessionType: 'SPRINTS',
+          scheduledAt: '{{autonomousSessionScheduledAt}}',
+          visibility: 'ORGANIZATION',
+        },
+        tests: expectErrorEnvelope(422, 'AUTONOMOUS_SESSION_MUST_BE_PRIVATE'),
+      }),
+      createRequest({
+        name: 'Create Club A Official Time-Trial Session in Cali (60 min -> Auto-Seeds PENDING Attendances D10)',
+        method: 'POST',
+        path: '/api/v1/training/sessions',
+        tokenVar: 'clubCoachToken',
+        description:
+          'Creates Club A’s 60-minute session on Pista Challenger Cali and verifies automatic creation of `PENDING` attendance rows for both active Club A athletes (Athlete 1 and Athlete 2).',
+        body: {
+          organizationId: '{{clubAId}}',
+          cycleId: '{{clubACycleId}}',
+          trackId: '{{seededTrackCaliId}}',
+          title: 'Control Oficial Holeshot Cali {{runId}}',
+          sessionType: 'TIME_TRIAL',
+          scheduledAt: '{{clubSessionScheduledAt}}',
+          durationMinutes: 60,
+          visibility: 'ORGANIZATION',
+          planNotes: '4 rondas de Holeshot con fotocelda electrónica',
+        },
+        tests: [
+          ...expectStatusAndCorrelation(201),
+          "pm.test('Club A session created in SCHEDULED state with 2 auto-seeded PENDING attendances (D10)', function () {",
+          '  const body = pm.response.json();',
+          "  pm.expect(body.id).to.be.a('string').and.not.be.empty;",
+          "  pm.expect(body.organizationId).to.eql(pm.collectionVariables.get('clubAId'));",
+          "  pm.expect(body.trackId).to.eql(pm.environment.get('seededTrackCaliId'));",
+          "  pm.expect(body.status).to.eql('SCHEDULED');",
+          "  pm.expect(body.visibility).to.eql('ORGANIZATION');",
+          '  pm.expect(body.durationMinutes).to.eql(60);',
+          "  pm.expect(body.attendances).to.be.an('array').with.lengthOf(2);",
+          "  pm.expect(body.attendances.every((a) => a.rsvpStatus === 'PENDING' && a.actualStatus === null)).to.be.true;",
+          "  pm.collectionVariables.set('clubASessionId', body.id);",
+          '});',
+        ],
+      }),
+      createRequest({
+        name: 'Create Athlete 1 Autonomous PRIVATE Session in Cali (45 min -> Auto-Confirmed PRESENT)',
+        method: 'POST',
+        path: '/api/v1/training/sessions',
+        tokenVar: 'athlete1Token',
+        description:
+          'Creates Athlete 1’s personal `PRIVATE` session (`organizationId = null`) where attendance is automatically confirmed as `PRESENT`.',
+        body: {
+          cycleId: '{{athlete1PersonalCycleId}}',
+          trackId: '{{seededTrackCaliId}}',
+          title: 'Sesión Autónoma Partidor Privada {{runId}}',
+          sessionType: 'GATE_START',
+          scheduledAt: '{{autonomousSessionScheduledAt}}',
+          durationMinutes: 45,
+          planNotes: 'Trabajo individual de reacción en partidor',
+        },
+        tests: [
+          ...expectStatusAndCorrelation(201),
+          "pm.test('Autonomous session defaults to PRIVATE with 1 auto-confirmed PRESENT attendance', function () {",
+          '  const body = pm.response.json();',
+          '  pm.expect(body.organizationId).to.be.null;',
+          "  pm.expect(body.visibility).to.eql('PRIVATE');",
+          "  pm.expect(body.attendances).to.be.an('array').with.lengthOf(1);",
+          "  pm.expect(body.attendances[0].athleteId).to.eql(pm.collectionVariables.get('athlete1ProfileId'));",
+          "  pm.expect(body.attendances[0].actualStatus).to.eql('PRESENT');",
+          "  pm.collectionVariables.set('athlete1PrivateSessionId', body.id);",
+          '});',
+        ],
+      }),
+      createRequest({
+        name: 'Create Solo Autonomous Athlete Session in Medellín (50 min)',
+        method: 'POST',
+        path: '/api/v1/training/sessions',
+        tokenVar: 'soloAthleteToken',
+        body: {
+          trackId: '{{seededTrackMedellinId}}',
+          title: 'Sesión Libre Mariana Pajón Supercross {{runId}}',
+          sessionType: 'TRACK',
+          scheduledAt: '{{autonomousSessionScheduledAt}}',
+          durationMinutes: 50,
+        },
+        tests: [
+          ...expectStatusAndCorrelation(201),
+          "pm.test('Solo Athlete autonomous session stored in soloAthletePrivateSessionId', function () {",
+          '  const body = pm.response.json();',
+          "  pm.expect(body.visibility).to.eql('PRIVATE');",
+          "  pm.collectionVariables.set('soloAthletePrivateSessionId', body.id);",
+          '});',
+        ],
+      }),
+      createRequest({
+        name: 'List Club A Sessions Paginated (?organizationId={{clubAId}}&status=SCHEDULED)',
+        method: 'GET',
+        path: '/api/v1/training/sessions?organizationId={{clubAId}}&status=SCHEDULED&limit=20&offset=0',
+        tokenVar: 'athlete1Token',
+        tests: [
+          ...expectStatusAndCorrelation(200),
+          "pm.test('Returns paginated Club A SCHEDULED session without leaking PRIVATE autonomous sessions', function () {",
+          '  const body = pm.response.json();',
+          '  pm.expect(body.total).to.eql(1);',
+          "  pm.expect(body.items).to.be.an('array').with.lengthOf(1);",
+          "  pm.expect(body.items[0].id).to.eql(pm.collectionVariables.get('clubASessionId'));",
+          '});',
+        ],
+      }),
+      createRequest({
+        name: '[Negative] Rival Coach Lists Club A Sessions -> 403 INSUFFICIENT_ORG_ROLE',
+        method: 'GET',
+        path: '/api/v1/training/sessions?organizationId={{clubAId}}',
+        tokenVar: 'rivalCoachToken',
+        tests: expectErrorEnvelope(403, 'INSUFFICIENT_ORG_ROLE'),
+      }),
+      createRequest({
+        name: '[Negative] Rival Coach Reads Club A Session Detail -> 404 TRAINING_SESSION_NOT_FOUND',
+        method: 'GET',
+        path: '/api/v1/training/sessions/{{clubASessionId}}',
+        tokenVar: 'rivalCoachToken',
+        tests: expectErrorEnvelope(404, 'TRAINING_SESSION_NOT_FOUND'),
+      }),
+      createRequest({
+        name: '[Negative] Club A Coach Reads Athlete 1 PRIVATE Autonomous Session -> 404 TRAINING_SESSION_NOT_FOUND',
+        method: 'GET',
+        path: '/api/v1/training/sessions/{{athlete1PrivateSessionId}}',
+        tokenVar: 'clubCoachToken',
+        description:
+          'Even an athlete’s active club coach cannot read autonomous `PRIVATE` sessions owned by that athlete.',
+        tests: expectErrorEnvelope(404, 'TRAINING_SESSION_NOT_FOUND'),
+      }),
+    ],
+  });
+
+  const attendanceAndFatigueSubfolder = createFolder({
+    name: '03.3 - Two-Step Attendance (RSVP -> Roll-Call), Lifecycle & sRPE Load',
+    description:
+      'Covers `PUT /training/sessions/{id}/attendances/me/rsvp`, `PUT /training/sessions/{id}/attendances`, `PUT /training/sessions/{id}/attendances/me/fatigue`, and `PATCH /training/sessions/{id}` status transitions (`SCHEDULED -> IN_PROGRESS -> COMPLETED`).',
+    items: [
+      createRequest({
+        name: 'Athlete 1 Submits Pre-Session RSVP (GOING)',
+        method: 'PUT',
+        path: '/api/v1/training/sessions/{{clubASessionId}}/attendances/me/rsvp',
+        tokenVar: 'athlete1Token',
+        body: {
+          rsvpStatus: 'GOING',
+        },
+        tests: [
+          ...expectStatusAndCorrelation(200),
+          "pm.test('Athlete 1 RSVP recorded as GOING with timestamp', function () {",
+          '  const body = pm.response.json();',
+          "  pm.expect(body.athleteId).to.eql(pm.collectionVariables.get('athlete1ProfileId'));",
+          "  pm.expect(body.rsvpStatus).to.eql('GOING');",
+          '  pm.expect(body.rsvpAt).to.not.be.null;',
+          '  pm.expect(body.actualStatus).to.be.null;',
+          '});',
+        ],
+      }),
+      createRequest({
+        name: 'Athlete 2 Submits Pre-Session RSVP (GOING)',
+        method: 'PUT',
+        path: '/api/v1/training/sessions/{{clubASessionId}}/attendances/me/rsvp',
+        tokenVar: 'athlete2Token',
+        body: {
+          rsvpStatus: 'GOING',
+        },
+        tests: [
+          ...expectStatusAndCorrelation(200),
+          "pm.test('Athlete 2 RSVP recorded as GOING', function () {",
+          "  pm.expect(pm.response.json().rsvpStatus).to.eql('GOING');",
+          '});',
+        ],
+      }),
+      createRequest({
+        name: '[Negative] Submit RSVP on Autonomous Session -> 422 RSVP_NOT_APPLICABLE',
+        method: 'PUT',
+        path: '/api/v1/training/sessions/{{athlete1PrivateSessionId}}/attendances/me/rsvp',
+        tokenVar: 'athlete1Token',
+        body: {
+          rsvpStatus: 'GOING',
+        },
+        tests: expectErrorEnvelope(422, 'RSVP_NOT_APPLICABLE'),
+      }),
+      createRequest({
+        name: '[Negative] Athlete 1 Reports Fatigue Before Coach Confirms PRESENT -> 422 ATTENDANCE_NOT_PRESENT',
+        method: 'PUT',
+        path: '/api/v1/training/sessions/{{clubASessionId}}/attendances/me/fatigue',
+        tokenVar: 'athlete1Token',
+        body: {
+          rpeFatigue: 9,
+          athleteNotes: 'Intento prematuro sin asistencia confirmada',
+        },
+        tests: expectErrorEnvelope(422, 'ATTENDANCE_NOT_PRESENT'),
+      }),
+      createRequest({
+        name: 'Transition Club A Session Status SCHEDULED -> IN_PROGRESS',
+        method: 'PATCH',
+        path: '/api/v1/training/sessions/{{clubASessionId}}',
+        tokenVar: 'clubCoachToken',
+        body: {
+          status: 'IN_PROGRESS',
+        },
+        tests: [
+          ...expectStatusAndCorrelation(200),
+          "pm.test('Session transitioned to IN_PROGRESS', function () {",
+          "  pm.expect(pm.response.json().status).to.eql('IN_PROGRESS');",
+          '});',
+        ],
+      }),
+      createRequest({
+        name: '[Negative] Submit RSVP After Session Started (IN_PROGRESS) -> 409 SESSION_NOT_OPEN_FOR_RSVP',
+        method: 'PUT',
+        path: '/api/v1/training/sessions/{{clubASessionId}}/attendances/me/rsvp',
+        tokenVar: 'athlete1Token',
+        body: {
+          rsvpStatus: 'NOT_GOING',
+        },
+        tests: expectErrorEnvelope(409, 'SESSION_NOT_OPEN_FOR_RSVP'),
+      }),
+      createRequest({
+        name: '[Negative] Athlete Attempts to Confirm Roll-Call Attendances -> 403 SESSION_MANAGEMENT_DENIED',
+        method: 'PUT',
+        path: '/api/v1/training/sessions/{{clubASessionId}}/attendances',
+        tokenVar: 'athlete1Token',
+        body: {
+          items: [
+            {
+              athleteId: '{{athlete1ProfileId}}',
+              actualStatus: 'PRESENT',
+            },
+          ],
+        },
+        tests: expectErrorEnvelope(403, 'SESSION_MANAGEMENT_DENIED'),
+      }),
+      createRequest({
+        name: 'Coach Confirms Batch Roll-Call Attendances (Athlete 1 & Athlete 2 PRESENT)',
+        method: 'PUT',
+        path: '/api/v1/training/sessions/{{clubASessionId}}/attendances',
+        tokenVar: 'clubCoachToken',
+        description:
+          'Atomically confirms roll-call attendance (`PRESENT`) for both Club A athletes.',
+        body: {
+          items: [
+            {
+              athleteId: '{{athlete1ProfileId}}',
+              actualStatus: 'PRESENT',
+            },
+            {
+              athleteId: '{{athlete2ProfileId}}',
+              actualStatus: 'PRESENT',
+            },
+          ],
+        },
+        tests: [
+          ...expectStatusAndCorrelation(200),
+          "pm.test('Both Club A athletes confirmed PRESENT by Club A Coach', function () {",
+          '  const list = pm.response.json();',
+          "  pm.expect(list).to.be.an('array').with.lengthOf(2);",
+          "  pm.expect(list.every((a) => a.actualStatus === 'PRESENT')).to.be.true;",
+          "  pm.expect(list.every((a) => a.confirmedBy === pm.collectionVariables.get('clubCoachUserId'))).to.be.true;",
+          '});',
+        ],
+      }),
+      createRequest({
+        name: 'Transition Club A Session Status IN_PROGRESS -> COMPLETED With Coach Summary',
+        method: 'PATCH',
+        path: '/api/v1/training/sessions/{{clubASessionId}}',
+        tokenVar: 'clubCoachToken',
+        body: {
+          status: 'COMPLETED',
+          coachSummary: 'Excelente explosividad grupal en los primeros 3 pedalazos',
+        },
+        tests: [
+          ...expectStatusAndCorrelation(200),
+          "pm.test('Session transitioned to COMPLETED with coachSummary saved', function () {",
+          '  const body = pm.response.json();',
+          "  pm.expect(body.status).to.eql('COMPLETED');",
+          "  pm.expect(body.coachSummary).to.include('explosividad');",
+          '});',
+        ],
+      }),
+      createRequest({
+        name: '[Negative] Invalid Backward Transition COMPLETED -> SCHEDULED -> 409 INVALID_STATUS_TRANSITION',
+        method: 'PATCH',
+        path: '/api/v1/training/sessions/{{clubASessionId}}',
+        tokenVar: 'clubCoachToken',
+        body: {
+          status: 'SCHEDULED',
+        },
+        tests: expectErrorEnvelope(409, 'INVALID_STATUS_TRANSITION'),
+      }),
+      createRequest({
+        name: 'Athlete 1 Reports Post-Session Fatigue (RPE 9 x 60 min -> sRPE 540 & Coach Alert >= 8)',
+        method: 'PUT',
+        path: '/api/v1/training/sessions/{{clubASessionId}}/attendances/me/fatigue',
+        tokenVar: 'athlete1Token',
+        description:
+          'Records Borg CR10 `rpeFatigue = 9` on a 60-minute session -> verifies derived `srpe = 540` (`9 * 60`) and seeds a high-fatigue alert (`>= 8`) for Stage P6 coach dashboard.',
+        body: {
+          rpeFatigue: 9,
+          athleteNotes: 'Piernas exigidas al máximo en las salidas con fotocelda',
+        },
+        tests: [
+          ...expectStatusAndCorrelation(200),
+          "pm.test('Computes derived sRPE = 540 (RPE 9 * 60 min)', function () {",
+          '  const body = pm.response.json();',
+          '  pm.expect(body.rpeFatigue).to.eql(9);',
+          '  pm.expect(body.srpe).to.eql(540);',
+          "  pm.expect(body.athleteNotes).to.include('fotocelda');",
+          '});',
+        ],
+      }),
+      createRequest({
+        name: 'Athlete 2 Reports Post-Session Fatigue (RPE 7 x 60 min -> sRPE 420)',
+        method: 'PUT',
+        path: '/api/v1/training/sessions/{{clubASessionId}}/attendances/me/fatigue',
+        tokenVar: 'athlete2Token',
+        body: {
+          rpeFatigue: 7,
+          athleteNotes: 'Buena cadencia en primera recta',
+        },
+        tests: [
+          ...expectStatusAndCorrelation(200),
+          "pm.test('Computes derived sRPE = 420 (RPE 7 * 60 min)', function () {",
+          '  const body = pm.response.json();',
+          '  pm.expect(body.rpeFatigue).to.eql(7);',
+          '  pm.expect(body.srpe).to.eql(420);',
+          '});',
+        ],
+      }),
+      createRequest({
+        name: 'Athlete 1 Reports Fatigue on Autonomous PRIVATE Session (RPE 8 x 45 min -> sRPE 360)',
+        method: 'PUT',
+        path: '/api/v1/training/sessions/{{athlete1PrivateSessionId}}/attendances/me/fatigue',
+        tokenVar: 'athlete1Token',
+        body: {
+          rpeFatigue: 8,
+          athleteNotes: 'Trabajo técnico individual intenso',
+        },
+        tests: [
+          ...expectStatusAndCorrelation(200),
+          "pm.test('Computes derived sRPE = 360 (RPE 8 * 45 min) on PRIVATE session', function () {",
+          '  const body = pm.response.json();',
+          '  pm.expect(body.rpeFatigue).to.eql(8);',
+          '  pm.expect(body.srpe).to.eql(360);',
+          '});',
+        ],
+      }),
+      createRequest({
+        name: 'Get Club A Session Detail as Athlete 1 (Sees Only Own Attendance)',
+        method: 'GET',
+        path: '/api/v1/training/sessions/{{clubASessionId}}',
+        tokenVar: 'athlete1Token',
+        tests: [
+          ...expectStatusAndCorrelation(200),
+          "pm.test('Athlete viewer only sees their own attendance and sRPE (privacy boundary)', function () {",
+          '  const body = pm.response.json();',
+          "  pm.expect(body.attendances).to.be.an('array').with.lengthOf(1);",
+          "  pm.expect(body.attendances[0].athleteId).to.eql(pm.collectionVariables.get('athlete1ProfileId'));",
+          '  pm.expect(body.attendances[0].srpe).to.eql(540);',
+          '});',
+        ],
+      }),
+      createRequest({
+        name: 'Get Club A Session Detail as Club A Coach (Sees All 2 Attendances)',
+        method: 'GET',
+        path: '/api/v1/training/sessions/{{clubASessionId}}',
+        tokenVar: 'clubCoachToken',
+        tests: [
+          ...expectStatusAndCorrelation(200),
+          "pm.test('Coach viewer sees full roster attendances with derived sRPE values', function () {",
+          '  const body = pm.response.json();',
+          "  pm.expect(body.attendances).to.be.an('array').with.lengthOf(2);",
+          '  const srpeValues = body.attendances.map((a) => a.srpe).sort((a, b) => a - b);',
+          '  pm.expect(srpeValues).to.eql([420, 540]);',
+          '});',
+        ],
+      }),
+    ],
+  });
+
+  return createFolder({
+    name: '03 - Training',
+    description:
+      'Validates organization and personal training cycles, group and autonomous `PRIVATE` sessions, composite `(cycle_id, organization_id)` integrity, 2-step attendance (`RSVP` -> coach confirmation), lifecycle transitions, and derived `sRPE` load.',
+    prerequest: INIT_TRAINING_DATES_PREREQUEST,
+    items: [cyclesSubfolder, sessionsSubfolder, attendanceAndFatigueSubfolder],
+  });
+}

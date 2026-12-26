@@ -2,6 +2,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { buildStageP1Folders } from './stages/p1-health-and-iam.mjs';
 import { buildStageP2Folder } from './stages/p2-equipment.mjs';
+import { buildStageP3Folder } from './stages/p3-training.mjs';
 
 const COLLECTION_VARIABLES = [
   { key: 'runId', value: 'local-init' },
@@ -47,6 +48,16 @@ const COLLECTION_VARIABLES = [
   { key: 'athlete1SecondaryBikeId', value: '' },
   { key: 'athlete2PrimaryBikeId', value: '' },
   { key: 'soloAthletePrimaryBikeId', value: '' },
+  { key: 'cycleStartDate', value: '' },
+  { key: 'cycleEndDate', value: '' },
+  { key: 'clubSessionScheduledAt', value: '' },
+  { key: 'autonomousSessionScheduledAt', value: '' },
+  { key: 'clubACycleId', value: '' },
+  { key: 'athlete1PersonalCycleId', value: '' },
+  { key: 'rivalCycleId', value: '' },
+  { key: 'clubASessionId', value: '' },
+  { key: 'athlete1PrivateSessionId', value: '' },
+  { key: 'soloAthletePrivateSessionId', value: '' },
 ];
 
 const ENVIRONMENT = {
@@ -128,7 +139,7 @@ const collection = {
       script: {
         type: 'text/javascript',
         exec: [
-          '// Ensure runId is always initialized even when executing an individual request manually',
+          '// Ensure runId and relative ISO dates are initialized even when executing an individual request manually',
           "if (!pm.collectionVariables.get('runId') || pm.collectionVariables.get('runId') === 'local-init') {",
           "  pm.collectionVariables.set('runId', `${Date.now()}-${Math.floor(Math.random() * 10000)}`);",
           '}',
@@ -137,7 +148,7 @@ const collection = {
     },
   ],
   variable: COLLECTION_VARIABLES,
-  item: [...buildStageP1Folders(), buildStageP2Folder()],
+  item: [...buildStageP1Folders(), buildStageP2Folder(), buildStageP3Folder()],
 };
 
 const postmanDir = path.resolve(process.cwd(), 'postman');
