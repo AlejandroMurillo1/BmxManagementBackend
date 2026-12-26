@@ -231,6 +231,70 @@
     {
       "key": "soloAthletePrivateSessionId",
       "value": ""
+    },
+    {
+      "key": "round1RecordedAt",
+      "value": ""
+    },
+    {
+      "key": "round2RecordedAt",
+      "value": ""
+    },
+    {
+      "key": "round3RecordedAt",
+      "value": ""
+    },
+    {
+      "key": "round4RecordedAt",
+      "value": ""
+    },
+    {
+      "key": "athlete2Round1RecordedAt",
+      "value": ""
+    },
+    {
+      "key": "privateRoundRecordedAt",
+      "value": ""
+    },
+    {
+      "key": "communityTrackId",
+      "value": ""
+    },
+    {
+      "key": "clubACustomTestTypeId",
+      "value": ""
+    },
+    {
+      "key": "clubAHoleshotBlockId",
+      "value": ""
+    },
+    {
+      "key": "athlete1Round1Id",
+      "value": ""
+    },
+    {
+      "key": "athlete1Round2PrId",
+      "value": ""
+    },
+    {
+      "key": "athlete1Round3Id",
+      "value": ""
+    },
+    {
+      "key": "athlete1InvalidatedRound4Id",
+      "value": ""
+    },
+    {
+      "key": "athlete2Round1Id",
+      "value": ""
+    },
+    {
+      "key": "athlete1PrivateBlockId",
+      "value": ""
+    },
+    {
+      "key": "athlete1PrivateRoundId",
+      "value": ""
     }
   ],
   "item": [
@@ -7129,6 +7193,1909 @@
                     "training",
                     "sessions",
                     "{{clubASessionId}}"
+                  ]
+                }
+              },
+              "response": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "04 - Time Trials",
+      "description": "Validates Colombian & community BMX tracks, global & custom test types, time-trial blocks, millisecond round timing, frozen `bike_snapshot` immutability across live gearing edits, audited round invalidation, and `SELECTION > CLUB > PRIVATE` visibility.",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const currentRunId = pm.collectionVariables.get('runId') || 'init';",
+              "if (pm.collectionVariables.get('timetrialsDatesInitializedForRun') !== currentRunId) {",
+              "  const nowMs = Date.now();",
+              "  const minMs = 60 * 1000;",
+              "  pm.collectionVariables.set('round1RecordedAt', new Date(nowMs - 90 * minMs).toISOString());",
+              "  pm.collectionVariables.set('round2RecordedAt', new Date(nowMs - 87 * minMs).toISOString());",
+              "  pm.collectionVariables.set('round3RecordedAt', new Date(nowMs - 86 * minMs).toISOString());",
+              "  pm.collectionVariables.set('round4RecordedAt', new Date(nowMs - 82 * minMs).toISOString());",
+              "  pm.collectionVariables.set('athlete2Round1RecordedAt', new Date(nowMs - 85 * minMs).toISOString());",
+              "  pm.collectionVariables.set('privateRoundRecordedAt', new Date(nowMs - 30 * minMs).toISOString());",
+              "  pm.collectionVariables.set('timetrialsDatesInitializedForRun', currentRunId);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "item": [
+        {
+          "name": "04.1 - BMX Tracks & Test Types Catalog",
+          "description": "Covers `GET /timetrials/tracks`, `POST /timetrials/tracks`, `GET /timetrials/test-types`, and `POST /timetrials/test-types` (verified Colombian seeds, community tracks, case-insensitive uniqueness, and organization-custom test types).",
+          "item": [
+            {
+              "name": "List Verified Colombian BMX Tracks (?verifiedOnly=true)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 200', function () {",
+                      "  pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Returns at least 4 verified Colombian tracks including Challenger Cali', function () {",
+                      "  const list = pm.response.json();",
+                      "  pm.expect(list).to.be.an('array');",
+                      "  pm.expect(list.length).to.be.at.least(4);",
+                      "  pm.expect(list.every((t) => t.isVerified === true)).to.be.true;",
+                      "  const cali = list.find((t) => t.id === pm.environment.get('seededTrackCaliId'));",
+                      "  pm.expect(cali).to.not.be.undefined;",
+                      "  pm.expect(cali.city).to.eql('Cali');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{athlete1Token}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/timetrials/tracks?verifiedOnly=true",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "timetrials",
+                    "tracks"
+                  ],
+                  "query": [
+                    {
+                      "key": "verifiedOnly",
+                      "value": "true"
+                    }
+                  ]
+                },
+                "description": "Returns the 4 system-seeded verified Colombian BMX tracks (Cali, Medellín, Bogotá, Ubaté)."
+              },
+              "response": []
+            },
+            {
+              "name": "Register Community BMX Track (Unverified by Default)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 201', function () {",
+                      "  pm.response.to.have.status(201);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Community track created with isVerified=false and stored in communityTrackId', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.id).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.isVerified).to.eql(false);",
+                      "  pm.expect(body.surfaceType).to.eql('SOILTAC');",
+                      "  pm.collectionVariables.set('communityTrackId', body.id);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{athlete1Token}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Pista Comunitaria Envigado {{runId}}\",\n  \"city\": \"Envigado\",\n  \"lengthMeters\": 365,\n  \"surfaceType\": \"SOILTAC\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/timetrials/tracks",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "timetrials",
+                    "tracks"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "[Negative] Register Duplicate Track (Case-Insensitive Name + City) -> 409 TRACK_ALREADY_EXISTS",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 409', function () {",
+                      "  pm.response.to.have.status(409);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('ErrorResponseBody matches TRACK_ALREADY_EXISTS (409)', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.statusCode).to.eql(409);",
+                      "  pm.expect(body.code).to.eql('TRACK_ALREADY_EXISTS');",
+                      "  pm.expect(body.message).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.correlationId).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.timestamp).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.path).to.be.a('string').and.include('/api/v1/');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{clubCoachToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"  pista comunitaria envigado {{runId}}  \",\n  \"city\": \"ENVIGADO\",\n  \"lengthMeters\": 365\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/timetrials/tracks",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "timetrials",
+                    "tracks"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "List Global System Default Test Types (4 Seeded BMX Tests)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 200', function () {",
+                      "  pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Returns the 4 global BMX test types including Vuelta Completa and Holeshot', function () {",
+                      "  const list = pm.response.json();",
+                      "  pm.expect(list).to.be.an('array');",
+                      "  pm.expect(list.length).to.be.at.least(4);",
+                      "  pm.expect(list.every((tt) => tt.isSystemDefault === true)).to.be.true;",
+                      "  const holeshot = list.find((tt) => tt.id === pm.environment.get('seededTestTypeHoleshotId'));",
+                      "  pm.expect(holeshot).to.not.be.undefined;",
+                      "  pm.expect(holeshot.category).to.eql('HOLESHOT');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{athlete1Token}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/timetrials/test-types",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "timetrials",
+                    "test-types"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "[Negative] Athlete Attempts to Create Custom Organization Test Type -> 403 INSUFFICIENT_ORG_ROLE",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 403', function () {",
+                      "  pm.response.to.have.status(403);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('ErrorResponseBody matches INSUFFICIENT_ORG_ROLE (403)', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.statusCode).to.eql(403);",
+                      "  pm.expect(body.code).to.eql('INSUFFICIENT_ORG_ROLE');",
+                      "  pm.expect(body.message).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.correlationId).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.timestamp).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.path).to.be.a('string').and.include('/api/v1/');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{athlete1Token}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"organizationId\": \"{{clubAId}}\",\n  \"name\": \"Sprint No Autorizado\",\n  \"category\": \"SPRINT\",\n  \"distanceMeters\": 30\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/timetrials/test-types",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "timetrials",
+                    "test-types"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Create Custom Club A Test Type (Sprint 30m)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 201', function () {",
+                      "  pm.response.to.have.status(201);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Club A custom test type created with isSystemDefault=false', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.organizationId).to.eql(pm.collectionVariables.get('clubAId'));",
+                      "  pm.expect(body.isSystemDefault).to.eql(false);",
+                      "  pm.collectionVariables.set('clubACustomTestTypeId', body.id);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{clubCoachToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"organizationId\": \"{{clubAId}}\",\n  \"name\": \"Sprint 30m Plano {{runId}}\",\n  \"category\": \"SPRINT\",\n  \"distanceMeters\": 30\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/timetrials/test-types",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "timetrials",
+                    "test-types"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "List Test Types Scoped to Club A (Global Defaults + Club Custom)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 200', function () {",
+                      "  pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Includes both 4 global defaults and Club A custom Sprint 30m', function () {",
+                      "  const list = pm.response.json();",
+                      "  pm.expect(list.length).to.be.at.least(5);",
+                      "  const custom = list.find((tt) => tt.id === pm.collectionVariables.get('clubACustomTestTypeId'));",
+                      "  pm.expect(custom).to.not.be.undefined;",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{athlete1Token}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/timetrials/test-types?organizationId={{clubAId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "timetrials",
+                    "test-types"
+                  ],
+                  "query": [
+                    {
+                      "key": "organizationId",
+                      "value": "{{clubAId}}"
+                    }
+                  ]
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "04.2 - Blocks, Millisecond Rounds & bike_snapshot Immutability",
+          "description": "Covers `POST /timetrials/sessions/{id}/blocks`, `POST /timetrials/blocks/{id}/rounds`, `GET /timetrials/sessions/{id}/blocks`, and proves that mutating the live bike setup (`44 -> 46` teeth) never alters historical `bike_snapshot` gearing.",
+          "item": [
+            {
+              "name": "Create Official Holeshot Block (PHOTOCELL · DRY) in Club A Session",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 201', function () {",
+                      "  pm.response.to.have.status(201);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Created Holeshot PHOTOCELL block and stored clubAHoleshotBlockId', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.id).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.sessionId).to.eql(pm.collectionVariables.get('clubASessionId'));",
+                      "  pm.expect(body.timingMethod).to.eql('PHOTOCELL');",
+                      "  pm.expect(body.hasRivals).to.eql(true);",
+                      "  pm.collectionVariables.set('clubAHoleshotBlockId', body.id);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{clubCoachToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"testTypeId\": \"{{seededTestTypeHoleshotId}}\",\n  \"trackCondition\": \"DRY\",\n  \"windCondition\": \"NONE\",\n  \"timingMethod\": \"PHOTOCELL\",\n  \"hasRivals\": true,\n  \"notes\": \"Fotocelda Brower en línea de Holeshot (rampa 8m)\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/timetrials/sessions/{{clubASessionId}}/blocks",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "timetrials",
+                    "sessions",
+                    "{{clubASessionId}}",
+                    "blocks"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Record Athlete 1 Round 1 (3200 ms · Auto-Resolves Primary 44x16 Bike Snapshot)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 201', function () {",
+                      "  pm.response.to.have.status(201);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Round 1 recorded in ms with frozen 44x16 bikeSnapshot (rolloutM=4.28)', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.roundNumber).to.eql(1);",
+                      "  pm.expect(body.timeMs).to.eql(3200);",
+                      "  pm.expect(body.isValid).to.eql(true);",
+                      "  pm.expect(body.visibility).to.eql('ORGANIZATION');",
+                      "  pm.expect(body.bikeSetupId).to.eql(pm.collectionVariables.get('athlete1PrimaryBikeId'));",
+                      "  pm.expect(body.bikeSnapshot.chainringTeeth).to.eql(44);",
+                      "  pm.expect(body.bikeSnapshot.rearCogTeeth).to.eql(16);",
+                      "  pm.expect(body.bikeSnapshot.psiFront).to.eql(90);",
+                      "  pm.expect(body.bikeSnapshot.psiRear).to.eql(95);",
+                      "  pm.expect(body.bikeSnapshot.computedGearing).to.eql({",
+                      "    rolloutM: 4.28,",
+                      "    gearInches: 53.57,",
+                      "    gainRatio: 3.89,",
+                      "  });",
+                      "  pm.collectionVariables.set('athlete1Round1Id', body.id);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{clubCoachToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"athleteId\": \"{{athlete1ProfileId}}\",\n  \"roundNumber\": 1,\n  \"timeMs\": 3200,\n  \"reactionTimeMs\": 148,\n  \"psiFront\": 90,\n  \"psiRear\": 95,\n  \"recordedAt\": \"{{round1RecordedAt}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/timetrials/blocks/{{clubAHoleshotBlockId}}/rounds",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "timetrials",
+                    "blocks",
+                    "{{clubAHoleshotBlockId}}",
+                    "rounds"
+                  ]
+                },
+                "description": "Omits `bikeSetupId` so `TimeTrials` queries `EquipmentFacade` for Athlete 1’s primary bike (`44x16`) and freezes an immutable `bike_snapshot`."
+              },
+              "response": []
+            },
+            {
+              "name": "[Negative] Duplicate Round Number (Round 1 Again for Athlete 1) -> 409 DUPLICATE_ROUND_NUMBER",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 409', function () {",
+                      "  pm.response.to.have.status(409);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('ErrorResponseBody matches DUPLICATE_ROUND_NUMBER (409)', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.statusCode).to.eql(409);",
+                      "  pm.expect(body.code).to.eql('DUPLICATE_ROUND_NUMBER');",
+                      "  pm.expect(body.message).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.correlationId).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.timestamp).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.path).to.be.a('string').and.include('/api/v1/');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{clubCoachToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"athleteId\": \"{{athlete1ProfileId}}\",\n  \"roundNumber\": 1,\n  \"timeMs\": 3190\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/timetrials/blocks/{{clubAHoleshotBlockId}}/rounds",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "timetrials",
+                    "blocks",
+                    "{{clubAHoleshotBlockId}}",
+                    "rounds"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Record Athlete 1 Round 2 (3150 ms · restSeconds=180 · Official PR)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 201', function () {",
+                      "  pm.response.to.have.status(201);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Round 2 (3150 ms PR) recorded with restSeconds=180', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.timeMs).to.eql(3150);",
+                      "  pm.expect(body.restSeconds).to.eql(180);",
+                      "  pm.collectionVariables.set('athlete1Round2PrId', body.id);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{clubCoachToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"athleteId\": \"{{athlete1ProfileId}}\",\n  \"roundNumber\": 2,\n  \"timeMs\": 3150,\n  \"reactionTimeMs\": 141,\n  \"restSeconds\": 180,\n  \"recordedAt\": \"{{round2RecordedAt}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/timetrials/blocks/{{clubAHoleshotBlockId}}/rounds",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "timetrials",
+                    "blocks",
+                    "{{clubAHoleshotBlockId}}",
+                    "rounds"
+                  ]
+                },
+                "description": "Optimal 180s recovery (`120-239s` bucket) yields `-50 ms` improvement (`3200 -> 3150 ms`, `-1.56%`)."
+              },
+              "response": []
+            },
+            {
+              "name": "Record Athlete 1 Round 3 (3210 ms · restSeconds=60 · Short-Rest Fatigue)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 201', function () {",
+                      "  pm.response.to.have.status(201);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Round 3 (3210 ms) recorded with restSeconds=60', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.timeMs).to.eql(3210);",
+                      "  pm.collectionVariables.set('athlete1Round3Id', body.id);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{clubCoachToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"athleteId\": \"{{athlete1ProfileId}}\",\n  \"roundNumber\": 3,\n  \"timeMs\": 3210,\n  \"reactionTimeMs\": 152,\n  \"restSeconds\": 60,\n  \"recordedAt\": \"{{round3RecordedAt}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/timetrials/blocks/{{clubAHoleshotBlockId}}/rounds",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "timetrials",
+                    "blocks",
+                    "{{clubAHoleshotBlockId}}",
+                    "rounds"
+                  ]
+                },
+                "description": "Short 60s rest (`<120s` bucket) causes `+60 ms` drop (`3150 -> 3210 ms`, `+1.9%`) for Stage P6 recovery bucket comparison."
+              },
+              "response": []
+            },
+            {
+              "name": "[Negative] Record Round With Non-Increasing Splits -> 422 INVALID_SPLITS",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 422', function () {",
+                      "  pm.response.to.have.status(422);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('ErrorResponseBody matches INVALID_SPLITS (422)', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.statusCode).to.eql(422);",
+                      "  pm.expect(body.code).to.eql('INVALID_SPLITS');",
+                      "  pm.expect(body.message).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.correlationId).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.timestamp).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.path).to.be.a('string').and.include('/api/v1/');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{clubCoachToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"athleteId\": \"{{athlete1ProfileId}}\",\n  \"roundNumber\": 4,\n  \"timeMs\": 3180,\n  \"splits\": [\n    {\n      \"label\": \"Split 1\",\n      \"timeMs\": 1500\n    },\n    {\n      \"label\": \"Split 2\",\n      \"timeMs\": 1200\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/timetrials/blocks/{{clubAHoleshotBlockId}}/rounds",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "timetrials",
+                    "blocks",
+                    "{{clubAHoleshotBlockId}}",
+                    "rounds"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Record Athlete 1 Round 4 (2950 ms With Splits -> To Be Invalidated)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 201', function () {",
+                      "  pm.response.to.have.status(201);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Round 4 recorded with 2 increasing splits and stored for invalidation', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.timeMs).to.eql(2950);",
+                      "  pm.expect(body.splits).to.be.an('array').with.lengthOf(2);",
+                      "  pm.collectionVariables.set('athlete1InvalidatedRound4Id', body.id);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{clubCoachToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"athleteId\": \"{{athlete1ProfileId}}\",\n  \"roundNumber\": 4,\n  \"timeMs\": 2950,\n  \"reactionTimeMs\": 135,\n  \"restSeconds\": 200,\n  \"splits\": [\n    {\n      \"label\": \"Pie de Rampa\",\n      \"timeMs\": 920\n    },\n    {\n      \"label\": \"Línea Holeshot\",\n      \"timeMs\": 2950\n    }\n  ],\n  \"recordedAt\": \"{{round4RecordedAt}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/timetrials/blocks/{{clubAHoleshotBlockId}}/rounds",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "timetrials",
+                    "blocks",
+                    "{{clubAHoleshotBlockId}}",
+                    "rounds"
+                  ]
+                },
+                "description": "Records an anomalous `2950 ms` round with valid splits that will subsequently be invalidated to prove PRs and leaderboards exclude `isValid = false` rounds."
+              },
+              "response": []
+            },
+            {
+              "name": "Record Athlete 2 Round 1 in Club A Block (3230 ms · 43x16 Snapshot)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 201', function () {",
+                      "  pm.response.to.have.status(201);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Athlete 2 round recorded with frozen 43x16 primary bikeSnapshot', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.timeMs).to.eql(3230);",
+                      "  pm.expect(body.bikeSnapshot.chainringTeeth).to.eql(43);",
+                      "  pm.collectionVariables.set('athlete2Round1Id', body.id);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{clubCoachToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"athleteId\": \"{{athlete2ProfileId}}\",\n  \"roundNumber\": 1,\n  \"timeMs\": 3230,\n  \"reactionTimeMs\": 155,\n  \"recordedAt\": \"{{athlete2Round1RecordedAt}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/timetrials/blocks/{{clubAHoleshotBlockId}}/rounds",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "timetrials",
+                    "blocks",
+                    "{{clubAHoleshotBlockId}}",
+                    "rounds"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Athlete 1 Mutates Live Primary Bike Setup (Chainring 44 -> 46 Teeth)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 200', function () {",
+                      "  pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Live bike setup updated to 46x16 (rolloutM=4.47)', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.chainringTeeth).to.eql(46);",
+                      "  pm.expect(body.computedGearing.rolloutM).to.eql(4.47);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{athlete1Token}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"chainringTeeth\": 46\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/equipment/bike-setups/{{athlete1PrimaryBikeId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "equipment",
+                    "bike-setups",
+                    "{{athlete1PrimaryBikeId}}"
+                  ]
+                },
+                "description": "Changes Athlete 1’s live primary bike chainring from `44` to `46` teeth (`rolloutM = 4.47`) to prove previously recorded rounds preserve their frozen `44x16` `bike_snapshot`."
+              },
+              "response": []
+            },
+            {
+              "name": "List Club A Session Blocks (Verifies Historical bike_snapshot Stays Frozen at 44x16)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 200', function () {",
+                      "  pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Historical rounds keep immutable bikeSnapshot (chainringTeeth=44, rolloutM=4.28)', function () {",
+                      "  const blocks = pm.response.json();",
+                      "  pm.expect(blocks).to.be.an('array').with.lengthOf(1);",
+                      "  pm.expect(blocks[0].rounds).to.be.an('array').with.lengthOf(5);",
+                      "  const r2 = blocks[0].rounds.find((r) => r.id === pm.collectionVariables.get('athlete1Round2PrId'));",
+                      "  pm.expect(r2).to.not.be.undefined;",
+                      "  pm.expect(r2.bikeSnapshot.chainringTeeth).to.eql(44);",
+                      "  pm.expect(r2.bikeSnapshot.computedGearing.rolloutM).to.eql(4.28);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{clubCoachToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/timetrials/sessions/{{clubASessionId}}/blocks",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "timetrials",
+                    "sessions",
+                    "{{clubASessionId}}",
+                    "blocks"
+                  ]
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "04.3 - Audited Invalidation & 3-Tier Visibility (SELECTION > CLUB > PRIVATE)",
+          "description": "Covers `PATCH /timetrials/rounds/{roundId}` and `GET /timetrials/athletes/{athleteId}/rounds`, validating audited round invalidation and hierarchical visibility across Self (`ORGANIZATION + PRIVATE`), Selection S (`SELECTION > CLUB`), Club A (`CLUB`), and Rival Club B (`403`).",
+          "item": [
+            {
+              "name": "[Negative] Athlete 2 Attempts to Invalidate Athlete 1 Round -> 403 ROUND_INVALIDATION_DENIED",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 403', function () {",
+                      "  pm.response.to.have.status(403);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('ErrorResponseBody matches ROUND_INVALIDATION_DENIED (403)', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.statusCode).to.eql(403);",
+                      "  pm.expect(body.code).to.eql('ROUND_INVALIDATION_DENIED');",
+                      "  pm.expect(body.message).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.correlationId).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.timestamp).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.path).to.be.a('string').and.include('/api/v1/');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{athlete2Token}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"isValid\": false,\n  \"invalidationReason\": \"Intento no autorizado por otro atleta\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/timetrials/rounds/{{athlete1InvalidatedRound4Id}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "timetrials",
+                    "rounds",
+                    "{{athlete1InvalidatedRound4Id}}"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Invalidate Athlete 1 Anomalous Round 4 (2950 ms) With Audited Reason",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 200', function () {",
+                      "  pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Round 4 marked isValid=false preserving original timeMs and bikeSnapshot', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.isValid).to.eql(false);",
+                      "  pm.expect(body.invalidationReason).to.include('fotocelda');",
+                      "  pm.expect(body.timeMs).to.eql(2950);",
+                      "  pm.expect(body.bikeSnapshot.chainringTeeth).to.eql(44);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{clubCoachToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"isValid\": false,\n  \"invalidationReason\": \"Falso disparo de fotocelda por paso de comisario\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/timetrials/rounds/{{athlete1InvalidatedRound4Id}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "timetrials",
+                    "rounds",
+                    "{{athlete1InvalidatedRound4Id}}"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "[Negative] Re-Invalidate Already Invalidated Round -> 409 ROUND_ALREADY_INVALIDATED",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 409', function () {",
+                      "  pm.response.to.have.status(409);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('ErrorResponseBody matches ROUND_ALREADY_INVALIDATED (409)', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.statusCode).to.eql(409);",
+                      "  pm.expect(body.code).to.eql('ROUND_ALREADY_INVALIDATED');",
+                      "  pm.expect(body.message).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.correlationId).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.timestamp).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.path).to.be.a('string').and.include('/api/v1/');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{clubCoachToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"isValid\": false,\n  \"invalidationReason\": \"Segundo intento duplicado\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/timetrials/rounds/{{athlete1InvalidatedRound4Id}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "timetrials",
+                    "rounds",
+                    "{{athlete1InvalidatedRound4Id}}"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Create Block in Athlete 1 Autonomous PRIVATE Session",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 201', function () {",
+                      "  pm.response.to.have.status(201);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Stored athlete1PrivateBlockId', function () {",
+                      "  pm.collectionVariables.set('athlete1PrivateBlockId', pm.response.json().id);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{athlete1Token}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"testTypeId\": \"{{seededTestTypeHoleshotId}}\",\n  \"trackCondition\": \"DRY\",\n  \"timingMethod\": \"PHOTOCELL\",\n  \"hasRivals\": false\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/timetrials/sessions/{{athlete1PrivateSessionId}}/blocks",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "timetrials",
+                    "sessions",
+                    "{{athlete1PrivateSessionId}}",
+                    "blocks"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "[Negative] Record ORGANIZATION Round Inside Autonomous Session -> 422 AUTONOMOUS_ROUND_MUST_BE_PRIVATE",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 422', function () {",
+                      "  pm.response.to.have.status(422);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('ErrorResponseBody matches AUTONOMOUS_ROUND_MUST_BE_PRIVATE (422)', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.statusCode).to.eql(422);",
+                      "  pm.expect(body.code).to.eql('AUTONOMOUS_ROUND_MUST_BE_PRIVATE');",
+                      "  pm.expect(body.message).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.correlationId).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.timestamp).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.path).to.be.a('string').and.include('/api/v1/');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{athlete1Token}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"athleteId\": \"{{athlete1ProfileId}}\",\n  \"roundNumber\": 1,\n  \"timeMs\": 3080,\n  \"visibility\": \"ORGANIZATION\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/timetrials/blocks/{{athlete1PrivateBlockId}}/rounds",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "timetrials",
+                    "blocks",
+                    "{{athlete1PrivateBlockId}}",
+                    "rounds"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Record Athlete 1 Autonomous PRIVATE Round (3080 ms · Captures New 46x16 Snapshot)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 201', function () {",
+                      "  pm.response.to.have.status(201);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Autonomous round defaults to PRIVATE visibility and captures new 46x16 bikeSnapshot', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.visibility).to.eql('PRIVATE');",
+                      "  pm.expect(body.timeMs).to.eql(3080);",
+                      "  pm.expect(body.bikeSnapshot.chainringTeeth).to.eql(46);",
+                      "  pm.collectionVariables.set('athlete1PrivateRoundId', body.id);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{athlete1Token}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"athleteId\": \"{{athlete1ProfileId}}\",\n  \"roundNumber\": 1,\n  \"timeMs\": 3080,\n  \"reactionTimeMs\": 139,\n  \"recordedAt\": \"{{privateRoundRecordedAt}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/timetrials/blocks/{{athlete1PrivateBlockId}}/rounds",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "timetrials",
+                    "blocks",
+                    "{{athlete1PrivateBlockId}}",
+                    "rounds"
+                  ]
+                },
+                "description": "Records a `3080 ms` `PRIVATE` round on the newly updated `46x16` setup. Coaches in Club A and Selección S must never see this round."
+              },
+              "response": []
+            },
+            {
+              "name": "Athlete 1 Self-View Lists All Valid Rounds (3 ORGANIZATION + 1 PRIVATE = 4)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 200', function () {",
+                      "  pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Athlete self-view includes both ORGANIZATION and PRIVATE valid rounds, excluding invalidated', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.total).to.eql(4);",
+                      "  pm.expect(body.items.some((r) => r.visibility === 'PRIVATE' && r.timeMs === 3080)).to.be.true;",
+                      "  pm.expect(body.items.every((r) => r.isValid === true)).to.be.true;",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{athlete1Token}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/timetrials/athletes/{{athlete1ProfileId}}/rounds?trackId={{seededTrackCaliId}}&testTypeId={{seededTestTypeHoleshotId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "timetrials",
+                    "athletes",
+                    "{{athlete1ProfileId}}",
+                    "rounds"
+                  ],
+                  "query": [
+                    {
+                      "key": "trackId",
+                      "value": "{{seededTrackCaliId}}"
+                    },
+                    {
+                      "key": "testTypeId",
+                      "value": "{{seededTestTypeHoleshotId}}"
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Athlete 1 Self-View With ?includeInvalid=true Returns All 5 Rounds",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 200', function () {",
+                      "  pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('includeInvalid=true includes invalidated Round 4 (2950 ms)', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.total).to.eql(5);",
+                      "  pm.expect(body.items.some((r) => r.isValid === false && r.timeMs === 2950)).to.be.true;",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{athlete1Token}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/timetrials/athletes/{{athlete1ProfileId}}/rounds?includeInvalid=true",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "timetrials",
+                    "athletes",
+                    "{{athlete1ProfileId}}",
+                    "rounds"
+                  ],
+                  "query": [
+                    {
+                      "key": "includeInvalid",
+                      "value": "true"
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Club A Coach Lists Athlete 1 Valid Rounds (Sees Only 3 ORGANIZATION Rounds)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 200', function () {",
+                      "  pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Club A Coach sees 3 ORGANIZATION rounds and zero PRIVATE rounds', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.total).to.eql(3);",
+                      "  pm.expect(body.items.every((r) => r.visibility === 'ORGANIZATION')).to.be.true;",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{clubCoachToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/timetrials/athletes/{{athlete1ProfileId}}/rounds",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "timetrials",
+                    "athletes",
+                    "{{athlete1ProfileId}}",
+                    "rounds"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Selección S Coach Lists Athlete 1 Rounds (SELECTION > CLUB Cross-Org Visibility)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 200', function () {",
+                      "  pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Selección S Coach reads all 3 Club A ORGANIZATION rounds and zero PRIVATE rounds', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.total).to.eql(3);",
+                      "  pm.expect(body.items.every((r) => r.visibility === 'ORGANIZATION')).to.be.true;",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{selectionCoachToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/timetrials/athletes/{{athlete1ProfileId}}/rounds",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "timetrials",
+                    "athletes",
+                    "{{athlete1ProfileId}}",
+                    "rounds"
+                  ]
+                },
+                "description": "Selección S national coach reads the 3 `ORGANIZATION` rounds recorded inside Club A (`SELECTION > CLUB`), while `PRIVATE` rounds remain hidden."
+              },
+              "response": []
+            },
+            {
+              "name": "[Negative] Rival Club B Coach Lists Athlete 1 Rounds -> 403 ATHLETE_ACCESS_DENIED",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 403', function () {",
+                      "  pm.response.to.have.status(403);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('ErrorResponseBody matches ATHLETE_ACCESS_DENIED (403)', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.statusCode).to.eql(403);",
+                      "  pm.expect(body.code).to.eql('ATHLETE_ACCESS_DENIED');",
+                      "  pm.expect(body.message).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.correlationId).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.timestamp).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.path).to.be.a('string').and.include('/api/v1/');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{rivalCoachToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/timetrials/athletes/{{athlete1ProfileId}}/rounds",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "timetrials",
+                    "athletes",
+                    "{{athlete1ProfileId}}",
+                    "rounds"
                   ]
                 }
               },

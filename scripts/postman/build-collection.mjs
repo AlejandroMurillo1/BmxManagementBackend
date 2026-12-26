@@ -3,6 +3,7 @@ import * as path from 'node:path';
 import { buildStageP1Folders } from './stages/p1-health-and-iam.mjs';
 import { buildStageP2Folder } from './stages/p2-equipment.mjs';
 import { buildStageP3Folder } from './stages/p3-training.mjs';
+import { buildStageP4Folder } from './stages/p4-timetrials.mjs';
 
 const COLLECTION_VARIABLES = [
   { key: 'runId', value: 'local-init' },
@@ -58,6 +59,22 @@ const COLLECTION_VARIABLES = [
   { key: 'clubASessionId', value: '' },
   { key: 'athlete1PrivateSessionId', value: '' },
   { key: 'soloAthletePrivateSessionId', value: '' },
+  { key: 'round1RecordedAt', value: '' },
+  { key: 'round2RecordedAt', value: '' },
+  { key: 'round3RecordedAt', value: '' },
+  { key: 'round4RecordedAt', value: '' },
+  { key: 'athlete2Round1RecordedAt', value: '' },
+  { key: 'privateRoundRecordedAt', value: '' },
+  { key: 'communityTrackId', value: '' },
+  { key: 'clubACustomTestTypeId', value: '' },
+  { key: 'clubAHoleshotBlockId', value: '' },
+  { key: 'athlete1Round1Id', value: '' },
+  { key: 'athlete1Round2PrId', value: '' },
+  { key: 'athlete1Round3Id', value: '' },
+  { key: 'athlete1InvalidatedRound4Id', value: '' },
+  { key: 'athlete2Round1Id', value: '' },
+  { key: 'athlete1PrivateBlockId', value: '' },
+  { key: 'athlete1PrivateRoundId', value: '' },
 ];
 
 const ENVIRONMENT = {
@@ -148,7 +165,12 @@ const collection = {
     },
   ],
   variable: COLLECTION_VARIABLES,
-  item: [...buildStageP1Folders(), buildStageP2Folder(), buildStageP3Folder()],
+  item: [
+    ...buildStageP1Folders(),
+    buildStageP2Folder(),
+    buildStageP3Folder(),
+    buildStageP4Folder(),
+  ],
 };
 
 const postmanDir = path.resolve(process.cwd(), 'postman');
