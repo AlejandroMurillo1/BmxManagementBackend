@@ -1,0 +1,3646 @@
+{
+  "info": {
+    "_postman_id": "8a8c1f00-0000-4000-8000-000000000000",
+    "name": "Holeshot BMX Racing API — Exhaustive Test Suite (MVP)",
+    "description": "Modular end-to-end Postman test suite generated against `docs/openapi.json`. Validates Happy Paths, DTO validation (400), JWT & HttpOnly Refresh Cookie lifecycle (401), RBAC & hierarchical visibility `SELECTION > CLUB > PRIVATE` (403/404), uniqueness conflicts (409), and domain invariants (422).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Ensure runId is always initialized even when executing an individual request manually",
+          "if (!pm.collectionVariables.get('runId') || pm.collectionVariables.get('runId') === 'local-init') {",
+          "  pm.collectionVariables.set('runId', `${Date.now()}-${Math.floor(Math.random() * 10000)}`);",
+          "}"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "runId",
+      "value": "local-init"
+    },
+    {
+      "key": "clubPresidentToken",
+      "value": ""
+    },
+    {
+      "key": "clubPresidentUserId",
+      "value": ""
+    },
+    {
+      "key": "clubPresidentEmail",
+      "value": ""
+    },
+    {
+      "key": "clubCoachToken",
+      "value": ""
+    },
+    {
+      "key": "clubCoachUserId",
+      "value": ""
+    },
+    {
+      "key": "clubCoachEmail",
+      "value": ""
+    },
+    {
+      "key": "clubCoachInviteToken",
+      "value": ""
+    },
+    {
+      "key": "clubCoachMembershipId",
+      "value": ""
+    },
+    {
+      "key": "auxCoachToken",
+      "value": ""
+    },
+    {
+      "key": "auxCoachUserId",
+      "value": ""
+    },
+    {
+      "key": "auxCoachEmail",
+      "value": ""
+    },
+    {
+      "key": "auxCoachInvitationId",
+      "value": ""
+    },
+    {
+      "key": "auxCoachMembershipId",
+      "value": ""
+    },
+    {
+      "key": "selectionCoachToken",
+      "value": ""
+    },
+    {
+      "key": "selectionCoachUserId",
+      "value": ""
+    },
+    {
+      "key": "selectionCoachEmail",
+      "value": ""
+    },
+    {
+      "key": "rivalCoachToken",
+      "value": ""
+    },
+    {
+      "key": "rivalCoachUserId",
+      "value": ""
+    },
+    {
+      "key": "rivalCoachEmail",
+      "value": ""
+    },
+    {
+      "key": "athlete1Token",
+      "value": ""
+    },
+    {
+      "key": "athlete1UserId",
+      "value": ""
+    },
+    {
+      "key": "athlete1Email",
+      "value": ""
+    },
+    {
+      "key": "athlete1ProfileId",
+      "value": ""
+    },
+    {
+      "key": "athlete2Token",
+      "value": ""
+    },
+    {
+      "key": "athlete2UserId",
+      "value": ""
+    },
+    {
+      "key": "athlete2Email",
+      "value": ""
+    },
+    {
+      "key": "athlete2ProfileId",
+      "value": ""
+    },
+    {
+      "key": "soloAthleteToken",
+      "value": ""
+    },
+    {
+      "key": "soloAthleteUserId",
+      "value": ""
+    },
+    {
+      "key": "soloAthleteEmail",
+      "value": ""
+    },
+    {
+      "key": "soloAthleteProfileId",
+      "value": ""
+    },
+    {
+      "key": "guestAthleteToken",
+      "value": ""
+    },
+    {
+      "key": "guestAthleteUserId",
+      "value": ""
+    },
+    {
+      "key": "guestAthleteEmail",
+      "value": ""
+    },
+    {
+      "key": "guestAthleteProfileId",
+      "value": ""
+    },
+    {
+      "key": "clubAId",
+      "value": ""
+    },
+    {
+      "key": "selectionId",
+      "value": ""
+    },
+    {
+      "key": "rivalClubId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "00 - Health",
+      "description": "Verifies API availability, PostgreSQL connectivity (`SELECT 1`), and initializes the per-run `runId` namespace for idempotent re-execution.",
+      "item": [
+        {
+          "name": "Check API & Database Health (Initialize Run Namespace)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const freshRunId = `${Date.now()}-${Math.floor(Math.random() * 10000)}`;",
+                  "pm.collectionVariables.set('runId', freshRunId);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP status is 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Response includes x-correlation-id traceability header', function () {",
+                  "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                  "});",
+                  "pm.test('Health payload reports service ok and PostgreSQL up', function () {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.eql({ status: 'ok', database: 'up' });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "health"
+              ]
+            },
+            "description": "Initializes a fresh `runId` timestamp so every collection execution generates unique emails/names without 409 collisions, then asserts `/api/v1/health` returns `{ status: \"ok\", database: \"up\" }`."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "01 - IAM",
+      "description": "Identity & Access Management Bounded Context: JWT + HttpOnly refresh cookie rotation, athlete profiles, multi-tenant organizations (`CLUB` vs `SELECTION`), in-app & token invitations, single-active-club rule, and immediate membership revocation.",
+      "item": [
+        {
+          "name": "01.1 - Auth & Session Lifecycle",
+          "description": "Covers `POST /auth/register`, `POST /auth/login`, `POST /auth/refresh` (HttpOnly cookie rotation), `GET /auth/me`, `POST /auth/logout`, and negative validation/credential checks.",
+          "item": [
+            {
+              "name": "Register Club A President",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 201', function () {",
+                      "  pm.response.to.have.status(201);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Club A President registered with valid Bearer accessToken and HttpOnly refresh_token cookie', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.accessToken).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.tokenType).to.eql('Bearer');",
+                      "  pm.expect(body.expiresIn).to.be.above(0);",
+                      "  pm.expect(body.user.id).to.be.a('string').and.not.be.empty;",
+                      "  const setCookie = pm.response.headers.get('set-cookie') || '';",
+                      "  pm.expect(setCookie).to.include('refresh_token=');",
+                      "  pm.expect(setCookie).to.include('HttpOnly');",
+                      "  pm.collectionVariables.set('clubPresidentToken', body.accessToken);",
+                      "  pm.collectionVariables.set('clubPresidentUserId', body.user.id);",
+                      "  pm.collectionVariables.set('clubPresidentEmail', body.user.email);",
+                      "  pm.expect(body.athleteProfileId).to.be.null;",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"president.cluba.{{runId}}@bmx.co\",\n  \"password\": \"{{defaultPassword}}\",\n  \"firstName\": \"Jorge\",\n  \"lastName\": \"Wilson\",\n  \"createAthleteProfile\": false\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/auth/register",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "auth",
+                    "register"
+                  ]
+                },
+                "description": "Registers Club A President and stores credentials/tokens in collection variables for downstream BMX modules."
+              },
+              "response": []
+            },
+            {
+              "name": "Register Club A Head Coach",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 201', function () {",
+                      "  pm.response.to.have.status(201);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Club A Head Coach registered with valid Bearer accessToken and HttpOnly refresh_token cookie', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.accessToken).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.tokenType).to.eql('Bearer');",
+                      "  pm.expect(body.expiresIn).to.be.above(0);",
+                      "  pm.expect(body.user.id).to.be.a('string').and.not.be.empty;",
+                      "  const setCookie = pm.response.headers.get('set-cookie') || '';",
+                      "  pm.expect(setCookie).to.include('refresh_token=');",
+                      "  pm.expect(setCookie).to.include('HttpOnly');",
+                      "  pm.collectionVariables.set('clubCoachToken', body.accessToken);",
+                      "  pm.collectionVariables.set('clubCoachUserId', body.user.id);",
+                      "  pm.collectionVariables.set('clubCoachEmail', body.user.email);",
+                      "  pm.expect(body.athleteProfileId).to.be.null;",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"coach.cluba.{{runId}}@bmx.co\",\n  \"password\": \"{{defaultPassword}}\",\n  \"firstName\": \"German\",\n  \"lastName\": \"Medina\",\n  \"createAthleteProfile\": false\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/auth/register",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "auth",
+                    "register"
+                  ]
+                },
+                "description": "Registers Club A Head Coach and stores credentials/tokens in collection variables for downstream BMX modules."
+              },
+              "response": []
+            },
+            {
+              "name": "Register Club A Auxiliary Coach",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 201', function () {",
+                      "  pm.response.to.have.status(201);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Club A Auxiliary Coach registered with valid Bearer accessToken and HttpOnly refresh_token cookie', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.accessToken).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.tokenType).to.eql('Bearer');",
+                      "  pm.expect(body.expiresIn).to.be.above(0);",
+                      "  pm.expect(body.user.id).to.be.a('string').and.not.be.empty;",
+                      "  const setCookie = pm.response.headers.get('set-cookie') || '';",
+                      "  pm.expect(setCookie).to.include('refresh_token=');",
+                      "  pm.expect(setCookie).to.include('HttpOnly');",
+                      "  pm.collectionVariables.set('auxCoachToken', body.accessToken);",
+                      "  pm.collectionVariables.set('auxCoachUserId', body.user.id);",
+                      "  pm.collectionVariables.set('auxCoachEmail', body.user.email);",
+                      "  pm.expect(body.athleteProfileId).to.be.null;",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"auxcoach.cluba.{{runId}}@bmx.co\",\n  \"password\": \"{{defaultPassword}}\",\n  \"firstName\": \"Camilo\",\n  \"lastName\": \"Restrepo\",\n  \"createAthleteProfile\": false\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/auth/register",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "auth",
+                    "register"
+                  ]
+                },
+                "description": "Registers Club A Auxiliary Coach and stores credentials/tokens in collection variables for downstream BMX modules."
+              },
+              "response": []
+            },
+            {
+              "name": "Register Selection S National Coach",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 201', function () {",
+                      "  pm.response.to.have.status(201);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Selection S National Coach registered with valid Bearer accessToken and HttpOnly refresh_token cookie', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.accessToken).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.tokenType).to.eql('Bearer');",
+                      "  pm.expect(body.expiresIn).to.be.above(0);",
+                      "  pm.expect(body.user.id).to.be.a('string').and.not.be.empty;",
+                      "  const setCookie = pm.response.headers.get('set-cookie') || '';",
+                      "  pm.expect(setCookie).to.include('refresh_token=');",
+                      "  pm.expect(setCookie).to.include('HttpOnly');",
+                      "  pm.collectionVariables.set('selectionCoachToken', body.accessToken);",
+                      "  pm.collectionVariables.set('selectionCoachUserId', body.user.id);",
+                      "  pm.collectionVariables.set('selectionCoachEmail', body.user.email);",
+                      "  pm.expect(body.athleteProfileId).to.be.null;",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"coach.selection.{{runId}}@bmx.co\",\n  \"password\": \"{{defaultPassword}}\",\n  \"firstName\": \"Fabio\",\n  \"lastName\": \"Pena\",\n  \"createAthleteProfile\": false\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/auth/register",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "auth",
+                    "register"
+                  ]
+                },
+                "description": "Registers Selection S National Coach and stores credentials/tokens in collection variables for downstream BMX modules."
+              },
+              "response": []
+            },
+            {
+              "name": "Register Rival Club B Coach",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 201', function () {",
+                      "  pm.response.to.have.status(201);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Rival Club B Coach registered with valid Bearer accessToken and HttpOnly refresh_token cookie', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.accessToken).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.tokenType).to.eql('Bearer');",
+                      "  pm.expect(body.expiresIn).to.be.above(0);",
+                      "  pm.expect(body.user.id).to.be.a('string').and.not.be.empty;",
+                      "  const setCookie = pm.response.headers.get('set-cookie') || '';",
+                      "  pm.expect(setCookie).to.include('refresh_token=');",
+                      "  pm.expect(setCookie).to.include('HttpOnly');",
+                      "  pm.collectionVariables.set('rivalCoachToken', body.accessToken);",
+                      "  pm.collectionVariables.set('rivalCoachUserId', body.user.id);",
+                      "  pm.collectionVariables.set('rivalCoachEmail', body.user.email);",
+                      "  pm.expect(body.athleteProfileId).to.be.null;",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"coach.rivalb.{{runId}}@bmx.co\",\n  \"password\": \"{{defaultPassword}}\",\n  \"firstName\": \"Andres\",\n  \"lastName\": \"Rival\",\n  \"createAthleteProfile\": false\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/auth/register",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "auth",
+                    "register"
+                  ]
+                },
+                "description": "Registers Rival Club B Coach and stores credentials/tokens in collection variables for downstream BMX modules."
+              },
+              "response": []
+            },
+            {
+              "name": "Register Athlete 1 (Club A + Selection S)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 201', function () {",
+                      "  pm.response.to.have.status(201);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Athlete 1 (Club A + Selection S) registered with valid Bearer accessToken and HttpOnly refresh_token cookie', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.accessToken).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.tokenType).to.eql('Bearer');",
+                      "  pm.expect(body.expiresIn).to.be.above(0);",
+                      "  pm.expect(body.user.id).to.be.a('string').and.not.be.empty;",
+                      "  const setCookie = pm.response.headers.get('set-cookie') || '';",
+                      "  pm.expect(setCookie).to.include('refresh_token=');",
+                      "  pm.expect(setCookie).to.include('HttpOnly');",
+                      "  pm.collectionVariables.set('athlete1Token', body.accessToken);",
+                      "  pm.collectionVariables.set('athlete1UserId', body.user.id);",
+                      "  pm.collectionVariables.set('athlete1Email', body.user.email);",
+                      "  pm.expect(body.athleteProfileId).to.be.a('string').and.not.be.empty;",
+                      "  pm.collectionVariables.set('athlete1ProfileId', body.athleteProfileId);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"mariana.athlete1.{{runId}}@bmx.co\",\n  \"password\": \"{{defaultPassword}}\",\n  \"firstName\": \"Mariana\",\n  \"lastName\": \"Pajon\",\n  \"createAthleteProfile\": true,\n  \"birthDate\": \"2004-10-10\",\n  \"gender\": \"FEMALE\",\n  \"category\": \"Junior\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/auth/register",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "auth",
+                    "register"
+                  ]
+                },
+                "description": "Registers Athlete 1 (Club A + Selection S) and stores credentials/tokens in collection variables for downstream BMX modules."
+              },
+              "response": []
+            },
+            {
+              "name": "Register Athlete 2 (Deferred Profile Creation)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 201', function () {",
+                      "  pm.response.to.have.status(201);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Athlete 2 (Deferred Profile Creation) registered with valid Bearer accessToken and HttpOnly refresh_token cookie', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.accessToken).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.tokenType).to.eql('Bearer');",
+                      "  pm.expect(body.expiresIn).to.be.above(0);",
+                      "  pm.expect(body.user.id).to.be.a('string').and.not.be.empty;",
+                      "  const setCookie = pm.response.headers.get('set-cookie') || '';",
+                      "  pm.expect(setCookie).to.include('refresh_token=');",
+                      "  pm.expect(setCookie).to.include('HttpOnly');",
+                      "  pm.collectionVariables.set('athlete2Token', body.accessToken);",
+                      "  pm.collectionVariables.set('athlete2UserId', body.user.id);",
+                      "  pm.collectionVariables.set('athlete2Email', body.user.email);",
+                      "  pm.expect(body.athleteProfileId).to.be.null;",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"gabriela.athlete2.{{runId}}@bmx.co\",\n  \"password\": \"{{defaultPassword}}\",\n  \"firstName\": \"Gabriela\",\n  \"lastName\": \"Bolle\",\n  \"createAthleteProfile\": false\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/auth/register",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "auth",
+                    "register"
+                  ]
+                },
+                "description": "Registers Athlete 2 (Deferred Profile Creation) and stores credentials/tokens in collection variables for downstream BMX modules."
+              },
+              "response": []
+            },
+            {
+              "name": "Register Solo Autonomous Athlete (0 Organizations)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 201', function () {",
+                      "  pm.response.to.have.status(201);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Solo Autonomous Athlete (0 Organizations) registered with valid Bearer accessToken and HttpOnly refresh_token cookie', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.accessToken).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.tokenType).to.eql('Bearer');",
+                      "  pm.expect(body.expiresIn).to.be.above(0);",
+                      "  pm.expect(body.user.id).to.be.a('string').and.not.be.empty;",
+                      "  const setCookie = pm.response.headers.get('set-cookie') || '';",
+                      "  pm.expect(setCookie).to.include('refresh_token=');",
+                      "  pm.expect(setCookie).to.include('HttpOnly');",
+                      "  pm.collectionVariables.set('soloAthleteToken', body.accessToken);",
+                      "  pm.collectionVariables.set('soloAthleteUserId', body.user.id);",
+                      "  pm.collectionVariables.set('soloAthleteEmail', body.user.email);",
+                      "  pm.expect(body.athleteProfileId).to.be.a('string').and.not.be.empty;",
+                      "  pm.collectionVariables.set('soloAthleteProfileId', body.athleteProfileId);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"solo.rider.{{runId}}@bmx.co\",\n  \"password\": \"{{defaultPassword}}\",\n  \"firstName\": \"Carlos\",\n  \"lastName\": \"Ramirez\",\n  \"createAthleteProfile\": true,\n  \"birthDate\": \"2000-03-12\",\n  \"gender\": \"MALE\",\n  \"category\": \"Elite Men\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/auth/register",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "auth",
+                    "register"
+                  ]
+                },
+                "description": "Registers Solo Autonomous Athlete (0 Organizations) and stores credentials/tokens in collection variables for downstream BMX modules."
+              },
+              "response": []
+            },
+            {
+              "name": "Register Guest Athlete (Leave & Revoke Scenarios)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 201', function () {",
+                      "  pm.response.to.have.status(201);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Guest Athlete (Leave & Revoke Scenarios) registered with valid Bearer accessToken and HttpOnly refresh_token cookie', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.accessToken).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.tokenType).to.eql('Bearer');",
+                      "  pm.expect(body.expiresIn).to.be.above(0);",
+                      "  pm.expect(body.user.id).to.be.a('string').and.not.be.empty;",
+                      "  const setCookie = pm.response.headers.get('set-cookie') || '';",
+                      "  pm.expect(setCookie).to.include('refresh_token=');",
+                      "  pm.expect(setCookie).to.include('HttpOnly');",
+                      "  pm.collectionVariables.set('guestAthleteToken', body.accessToken);",
+                      "  pm.collectionVariables.set('guestAthleteUserId', body.user.id);",
+                      "  pm.collectionVariables.set('guestAthleteEmail', body.user.email);",
+                      "  pm.expect(body.athleteProfileId).to.be.a('string').and.not.be.empty;",
+                      "  pm.collectionVariables.set('guestAthleteProfileId', body.athleteProfileId);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"guest.rider.{{runId}}@bmx.co\",\n  \"password\": \"{{defaultPassword}}\",\n  \"firstName\": \"Mateo\",\n  \"lastName\": \"Carmona\",\n  \"createAthleteProfile\": true,\n  \"gender\": \"MALE\",\n  \"category\": \"Sub-23\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/auth/register",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "auth",
+                    "register"
+                  ]
+                },
+                "description": "Registers Guest Athlete (Leave & Revoke Scenarios) and stores credentials/tokens in collection variables for downstream BMX modules."
+              },
+              "response": []
+            },
+            {
+              "name": "[Negative] Register Duplicate Email -> 409 EMAIL_ALREADY_REGISTERED",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 409', function () {",
+                      "  pm.response.to.have.status(409);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('ErrorResponseBody matches EMAIL_ALREADY_REGISTERED (409)', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.statusCode).to.eql(409);",
+                      "  pm.expect(body.code).to.eql('EMAIL_ALREADY_REGISTERED');",
+                      "  pm.expect(body.message).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.correlationId).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.timestamp).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.path).to.be.a('string').and.include('/api/v1/');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{athlete1Email}}\",\n  \"password\": \"{{defaultPassword}}\",\n  \"firstName\": \"Duplicate\",\n  \"lastName\": \"Rider\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/auth/register",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "auth",
+                    "register"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "[Negative] Register Weak Password & Unknown Property -> 400 VALIDATION_FAILED",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 400', function () {",
+                      "  pm.response.to.have.status(400);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('ErrorResponseBody matches VALIDATION_FAILED (400)', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.statusCode).to.eql(400);",
+                      "  pm.expect(body.code).to.eql('VALIDATION_FAILED');",
+                      "  pm.expect(body.message).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.correlationId).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.timestamp).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.path).to.be.a('string').and.include('/api/v1/');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"bad.payload.{{runId}}@bmx.co\",\n  \"password\": \"short\",\n  \"firstName\": \"Bad\",\n  \"lastName\": \"Payload\",\n  \"unexpectedProp\": true\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/auth/register",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "auth",
+                    "register"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "[Negative] Login Wrong Password -> 401 INVALID_CREDENTIALS",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 401', function () {",
+                      "  pm.response.to.have.status(401);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('ErrorResponseBody matches INVALID_CREDENTIALS (401)', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.statusCode).to.eql(401);",
+                      "  pm.expect(body.code).to.eql('INVALID_CREDENTIALS');",
+                      "  pm.expect(body.message).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.correlationId).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.timestamp).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.path).to.be.a('string').and.include('/api/v1/');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{athlete1Email}}\",\n  \"password\": \"WrongPassword999!\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "auth",
+                    "login"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Login Athlete 1 (Sets HttpOnly refresh_token Cookie)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 200', function () {",
+                      "  pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Login returns fresh accessToken and HttpOnly refresh_token cookie', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.accessToken).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.athleteProfileId).to.eql(pm.collectionVariables.get('athlete1ProfileId'));",
+                      "  const setCookie = pm.response.headers.get('set-cookie') || '';",
+                      "  pm.expect(setCookie).to.include('refresh_token=');",
+                      "  pm.collectionVariables.set('athlete1Token', body.accessToken);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{athlete1Email}}\",\n  \"password\": \"{{defaultPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "auth",
+                    "login"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Refresh Access Token via HttpOnly Cookie Rotation",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 200', function () {",
+                      "  pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Refresh rotates refresh_token cookie and returns valid accessToken', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.accessToken).to.be.a('string').and.not.be.empty;",
+                      "  const setCookie = pm.response.headers.get('set-cookie') || '';",
+                      "  pm.expect(setCookie).to.include('refresh_token=');",
+                      "  pm.collectionVariables.set('athlete1Token', body.accessToken);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/auth/refresh",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "auth",
+                    "refresh"
+                  ]
+                },
+                "description": "Uses the `refresh_token` cookie stored in the cookie jar from login to issue a new `accessToken` and rotate `refresh_token`."
+              },
+              "response": []
+            },
+            {
+              "name": "Get Current Authenticated Session (/auth/me)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 200', function () {",
+                      "  pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('/auth/me returns user summary, athleteProfile and memberships array', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.user.email).to.eql(pm.collectionVariables.get('athlete1Email'));",
+                      "  pm.expect(body.athleteProfile.id).to.eql(pm.collectionVariables.get('athlete1ProfileId'));",
+                      "  pm.expect(body.memberships).to.be.an('array');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{athlete1Token}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/auth/me",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "auth",
+                    "me"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "[Negative] Get /auth/me Without Bearer Token -> 401 UNAUTHORIZED",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 401', function () {",
+                      "  pm.response.to.have.status(401);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('ErrorResponseBody matches UNAUTHORIZED (401)', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.statusCode).to.eql(401);",
+                      "  pm.expect(body.code).to.eql('UNAUTHORIZED');",
+                      "  pm.expect(body.message).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.correlationId).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.timestamp).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.path).to.be.a('string').and.include('/api/v1/');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/auth/me",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "auth",
+                    "me"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Logout Session (Clears refresh_token Cookie)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 204', function () {",
+                      "  pm.response.to.have.status(204);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Logout clears refresh_token cookie', function () {",
+                      "  const setCookie = pm.response.headers.get('set-cookie') || '';",
+                      "  pm.expect(setCookie).to.include('refresh_token=');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{athlete1Token}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/auth/logout",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "auth",
+                    "logout"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "[Negative] Refresh After Logout (Missing Cookie) -> 401 REFRESH_TOKEN_MISSING",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 401', function () {",
+                      "  pm.response.to.have.status(401);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('ErrorResponseBody matches REFRESH_TOKEN_MISSING (401)', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.statusCode).to.eql(401);",
+                      "  pm.expect(body.code).to.eql('REFRESH_TOKEN_MISSING');",
+                      "  pm.expect(body.message).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.correlationId).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.timestamp).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.path).to.be.a('string').and.include('/api/v1/');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/auth/refresh",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "auth",
+                    "refresh"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Re-Login Athlete 1 for Downstream Suites",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 200', function () {",
+                      "  pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Re-login restores active session for Athlete 1', function () {",
+                      "  pm.collectionVariables.set('athlete1Token', pm.response.json().accessToken);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{athlete1Email}}\",\n  \"password\": \"{{defaultPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "auth",
+                    "login"
+                  ]
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "01.2 - Athlete Profiles",
+          "description": "Covers `POST /athlete-profiles/me`, `GET /athlete-profiles/me`, `PATCH /athlete-profiles/me`, and duplicate profile rejection.",
+          "item": [
+            {
+              "name": "Create Athlete Profile for Athlete 2",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 201', function () {",
+                      "  pm.response.to.have.status(201);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Created athlete profile for Athlete 2 and stored athlete2ProfileId', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.id).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.userId).to.eql(pm.collectionVariables.get('athlete2UserId'));",
+                      "  pm.expect(body.gender).to.eql('FEMALE');",
+                      "  pm.expect(body.category).to.eql('Elite Women');",
+                      "  pm.collectionVariables.set('athlete2ProfileId', body.id);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{athlete2Token}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"birthDate\": \"2002-06-15\",\n  \"gender\": \"FEMALE\",\n  \"category\": \"Elite Women\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/athlete-profiles/me",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "athlete-profiles",
+                    "me"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "[Negative] Create Duplicate Athlete Profile -> 409 ATHLETE_PROFILE_ALREADY_EXISTS",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 409', function () {",
+                      "  pm.response.to.have.status(409);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('ErrorResponseBody matches ATHLETE_PROFILE_ALREADY_EXISTS (409)', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.statusCode).to.eql(409);",
+                      "  pm.expect(body.code).to.eql('ATHLETE_PROFILE_ALREADY_EXISTS');",
+                      "  pm.expect(body.message).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.correlationId).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.timestamp).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.path).to.be.a('string').and.include('/api/v1/');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{athlete2Token}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"gender\": \"FEMALE\",\n  \"category\": \"Elite Women\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/athlete-profiles/me",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "athlete-profiles",
+                    "me"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Get Own Athlete Profile (Athlete 1)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 200', function () {",
+                      "  pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Returns Athlete 1 profile with initial Junior category', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.id).to.eql(pm.collectionVariables.get('athlete1ProfileId'));",
+                      "  pm.expect(body.category).to.eql('Junior');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{athlete1Token}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/athlete-profiles/me",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "athlete-profiles",
+                    "me"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Update Own Athlete Profile (Athlete 1 -> Elite Women)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 200', function () {",
+                      "  pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Updates Athlete 1 category to Elite Women', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.category).to.eql('Elite Women');",
+                      "  pm.expect(body.birthDate).to.eql('2001-10-10');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{athlete1Token}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"birthDate\": \"2001-10-10\",\n  \"gender\": \"FEMALE\",\n  \"category\": \"Elite Women\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/athlete-profiles/me",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "athlete-profiles",
+                    "me"
+                  ]
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "01.3 - Organizations",
+          "description": "Creates Club A (`CLUB`), Selección S (`SELECTION`), and Rival Club B (`CLUB`), and verifies `GET /organizations/mine` and `GET /organizations/{organizationId}` RBAC.",
+          "item": [
+            {
+              "name": "Create Club A (BMX Antioquia)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 201', function () {",
+                      "  pm.response.to.have.status(201);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Club A created as active CLUB organization', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.id).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.type).to.eql('CLUB');",
+                      "  pm.expect(body.isActive).to.eql(true);",
+                      "  pm.collectionVariables.set('clubAId', body.id);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{clubPresidentToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Club BMX Antioquia {{runId}}\",\n  \"type\": \"CLUB\",\n  \"city\": \"Medellín\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/organizations",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "organizations"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Create Selección S (Selección Colombia BMX)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 201', function () {",
+                      "  pm.response.to.have.status(201);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Selección S created as active SELECTION organization', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.type).to.eql('SELECTION');",
+                      "  pm.collectionVariables.set('selectionId', body.id);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{selectionCoachToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Selección Colombia BMX {{runId}}\",\n  \"type\": \"SELECTION\",\n  \"city\": \"Bogotá\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/organizations",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "organizations"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Create Rival Club B",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 201', function () {",
+                      "  pm.response.to.have.status(201);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Rival Club B created', function () {",
+                      "  pm.collectionVariables.set('rivalClubId', pm.response.json().id);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{rivalCoachToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Club BMX Rival Cali {{runId}}\",\n  \"type\": \"CLUB\",\n  \"city\": \"Cali\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/organizations",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "organizations"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "List My Active Organizations (Club A President)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 200', function () {",
+                      "  pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Club A President holds PRESIDENT role in Club A', function () {",
+                      "  const list = pm.response.json();",
+                      "  pm.expect(list).to.be.an('array').with.lengthOf(1);",
+                      "  pm.expect(list[0].organization.id).to.eql(pm.collectionVariables.get('clubAId'));",
+                      "  pm.expect(list[0].roles).to.include('PRESIDENT');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{clubPresidentToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/organizations/mine",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "organizations",
+                    "mine"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Get Club A Details by ID",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 200', function () {",
+                      "  pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Returns Club A organization metadata', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.id).to.eql(pm.collectionVariables.get('clubAId'));",
+                      "  pm.expect(body.city).to.eql('Medellín');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{clubPresidentToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/organizations/{{clubAId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "organizations",
+                    "{{clubAId}}"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "[Negative] Outsider Rival Coach Reads Club A Details -> 403 INSUFFICIENT_ORG_ROLE",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 403', function () {",
+                      "  pm.response.to.have.status(403);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('ErrorResponseBody matches INSUFFICIENT_ORG_ROLE (403)', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.statusCode).to.eql(403);",
+                      "  pm.expect(body.code).to.eql('INSUFFICIENT_ORG_ROLE');",
+                      "  pm.expect(body.message).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.correlationId).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.timestamp).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.path).to.be.a('string').and.include('/api/v1/');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{rivalCoachToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/organizations/{{clubAId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "organizations",
+                    "{{clubAId}}"
+                  ]
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "01.4 - Invitations & Single-Club Rule",
+          "description": "Exercises all 7 invitation operations: token acceptance, in-app inbox `/invitations/mine`, ID acceptance, decline, revoke, role-escalation prevention, and the single-active-club + simultaneous Selection rule.",
+          "item": [
+            {
+              "name": "Invite Head Coach to Club A (by President)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 201', function () {",
+                      "  pm.response.to.have.status(201);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Issues one-time plain token and PENDING invitation', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.token).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.invitation.status).to.eql('PENDING');",
+                      "  pm.collectionVariables.set('clubCoachInviteToken', body.token);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{clubPresidentToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"invitedEmail\": \"{{clubCoachEmail}}\",\n  \"targetRole\": \"COACH\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/organizations/{{clubAId}}/invitations",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "organizations",
+                    "{{clubAId}}",
+                    "invitations"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Accept Club A Coach Invitation via Plain Token (/invitations/accept)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 200', function () {",
+                      "  pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Head Coach membership activated in Club A', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.role).to.eql('COACH');",
+                      "  pm.expect(body.status).to.eql('ACTIVE');",
+                      "  pm.collectionVariables.set('clubCoachMembershipId', body.id);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{clubCoachToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"token\": \"{{clubCoachInviteToken}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/invitations/accept",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "invitations",
+                    "accept"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "[Negative] Coach Attempts to Invite Another COACH -> 403 INVITATION_ROLE_NOT_ALLOWED",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 403', function () {",
+                      "  pm.response.to.have.status(403);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('ErrorResponseBody matches INVITATION_ROLE_NOT_ALLOWED (403)', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.statusCode).to.eql(403);",
+                      "  pm.expect(body.code).to.eql('INVITATION_ROLE_NOT_ALLOWED');",
+                      "  pm.expect(body.message).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.correlationId).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.timestamp).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.path).to.be.a('string').and.include('/api/v1/');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{clubCoachToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"invitedEmail\": \"{{auxCoachEmail}}\",\n  \"targetRole\": \"COACH\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/organizations/{{clubAId}}/invitations",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "organizations",
+                    "{{clubAId}}",
+                    "invitations"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Invite Auxiliary Coach to Club A (by President)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 201', function () {",
+                      "  pm.response.to.have.status(201);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Stored auxCoachInvitationId', function () {",
+                      "  pm.collectionVariables.set('auxCoachInvitationId', pm.response.json().invitation.id);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{clubPresidentToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"invitedEmail\": \"{{auxCoachEmail}}\",\n  \"targetRole\": \"COACH\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/organizations/{{clubAId}}/invitations",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "organizations",
+                    "{{clubAId}}",
+                    "invitations"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Auxiliary Coach Accepts Invitation by ID",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 200', function () {",
+                      "  pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Stored auxCoachMembershipId for live revocation test', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.status).to.eql('ACTIVE');",
+                      "  pm.collectionVariables.set('auxCoachMembershipId', body.id);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{auxCoachToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/invitations/{{auxCoachInvitationId}}/accept",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "invitations",
+                    "{{auxCoachInvitationId}}",
+                    "accept"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Club A Coach Invites Athlete 1 (ATHLETE)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 201', function () {",
+                      "  pm.response.to.have.status(201);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Stored athlete1ClubInviteId', function () {",
+                      "  pm.collectionVariables.set('athlete1ClubInviteId', pm.response.json().invitation.id);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{clubCoachToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"invitedEmail\": \"{{athlete1Email}}\",\n  \"targetRole\": \"ATHLETE\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/organizations/{{clubAId}}/invitations",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "organizations",
+                    "{{clubAId}}",
+                    "invitations"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Athlete 1 Lists In-App Invitation Inbox (/invitations/mine?status=PENDING)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 200', function () {",
+                      "  pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('In-app inbox shows pending Club A invitation with organization metadata', function () {",
+                      "  const list = pm.response.json();",
+                      "  pm.expect(list).to.be.an('array').with.lengthOf(1);",
+                      "  pm.expect(list[0].id).to.eql(pm.collectionVariables.get('athlete1ClubInviteId'));",
+                      "  pm.expect(list[0].organizationType).to.eql('CLUB');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{athlete1Token}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/invitations/mine?status=PENDING",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "invitations",
+                    "mine"
+                  ],
+                  "query": [
+                    {
+                      "key": "status",
+                      "value": "PENDING"
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Athlete 1 Accepts Club A Invitation by ID",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 200', function () {",
+                      "  pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Athlete 1 active in Club A', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.role).to.eql('ATHLETE');",
+                      "  pm.expect(body.status).to.eql('ACTIVE');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{athlete1Token}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/invitations/{{athlete1ClubInviteId}}/accept",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "invitations",
+                    "{{athlete1ClubInviteId}}",
+                    "accept"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Club A Coach Invites Athlete 2 (ATHLETE)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 201', function () {",
+                      "  pm.response.to.have.status(201);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Stored athlete2ClubInviteId', function () {",
+                      "  pm.collectionVariables.set('athlete2ClubInviteId', pm.response.json().invitation.id);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{clubCoachToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"invitedEmail\": \"{{athlete2Email}}\",\n  \"targetRole\": \"ATHLETE\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/organizations/{{clubAId}}/invitations",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "organizations",
+                    "{{clubAId}}",
+                    "invitations"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Athlete 2 Accepts Club A Invitation by ID",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 200', function () {",
+                      "  pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Athlete 2 active in Club A', function () {",
+                      "  pm.expect(pm.response.json().status).to.eql('ACTIVE');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{athlete2Token}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/invitations/{{athlete2ClubInviteId}}/accept",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "invitations",
+                    "{{athlete2ClubInviteId}}",
+                    "accept"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Selección S Invites Athlete 1 (Simultaneous Selection Allowed)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 201', function () {",
+                      "  pm.response.to.have.status(201);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Stored athlete1SelectionInviteId', function () {",
+                      "  pm.collectionVariables.set('athlete1SelectionInviteId', pm.response.json().invitation.id);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{selectionCoachToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"invitedEmail\": \"{{athlete1Email}}\",\n  \"targetRole\": \"ATHLETE\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/organizations/{{selectionId}}/invitations",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "organizations",
+                    "{{selectionId}}",
+                    "invitations"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Athlete 1 Accepts Selección S Invitation (Dual Club + Selection)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 200', function () {",
+                      "  pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Athlete 1 holds simultaneous active memberships in Club A and Selección S', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.organizationId).to.eql(pm.collectionVariables.get('selectionId'));",
+                      "  pm.expect(body.status).to.eql('ACTIVE');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{athlete1Token}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/invitations/{{athlete1SelectionInviteId}}/accept",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "invitations",
+                    "{{athlete1SelectionInviteId}}",
+                    "accept"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Rival Club B Invites Athlete 1 (To Test Single-Club Rule & Decline)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 201', function () {",
+                      "  pm.response.to.have.status(201);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Stored rivalInviteForAthlete1Id', function () {",
+                      "  pm.collectionVariables.set('rivalInviteForAthlete1Id', pm.response.json().invitation.id);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{rivalCoachToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"invitedEmail\": \"{{athlete1Email}}\",\n  \"targetRole\": \"ATHLETE\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/organizations/{{rivalClubId}}/invitations",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "organizations",
+                    "{{rivalClubId}}",
+                    "invitations"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "[Negative] Athlete 1 Attempts to Join Second Club -> 409 ATHLETE_ALREADY_IN_CLUB",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 409', function () {",
+                      "  pm.response.to.have.status(409);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('ErrorResponseBody matches ATHLETE_ALREADY_IN_CLUB (409)', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.statusCode).to.eql(409);",
+                      "  pm.expect(body.code).to.eql('ATHLETE_ALREADY_IN_CLUB');",
+                      "  pm.expect(body.message).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.correlationId).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.timestamp).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.path).to.be.a('string').and.include('/api/v1/');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{athlete1Token}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/invitations/{{rivalInviteForAthlete1Id}}/accept",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "invitations",
+                    "{{rivalInviteForAthlete1Id}}",
+                    "accept"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Athlete 1 Declines Rival Club B Invitation (/invitations/{id}/decline)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 200', function () {",
+                      "  pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Invitation status transitions to DECLINED', function () {",
+                      "  pm.expect(pm.response.json().status).to.eql('DECLINED');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{athlete1Token}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/invitations/{{rivalInviteForAthlete1Id}}/decline",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "invitations",
+                    "{{rivalInviteForAthlete1Id}}",
+                    "decline"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Create Pending Invitation in Club A (To Test Revoke)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 201', function () {",
+                      "  pm.response.to.have.status(201);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Stored revokeTargetInvitationId', function () {",
+                      "  pm.collectionVariables.set('revokeTargetInvitationId', pm.response.json().invitation.id);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{clubCoachToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"invitedEmail\": \"revoke.target.{{runId}}@bmx.co\",\n  \"targetRole\": \"ATHLETE\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/organizations/{{clubAId}}/invitations",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "organizations",
+                    "{{clubAId}}",
+                    "invitations"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Revoke Pending Club A Invitation (/organizations/{orgId}/invitations/{id}/revoke)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 200', function () {",
+                      "  pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Invitation status transitions to REVOKED', function () {",
+                      "  pm.expect(pm.response.json().status).to.eql('REVOKED');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{clubCoachToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/organizations/{{clubAId}}/invitations/{{revokeTargetInvitationId}}/revoke",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "organizations",
+                    "{{clubAId}}",
+                    "invitations",
+                    "{{revokeTargetInvitationId}}",
+                    "revoke"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "List Club A Invitations Filtered by Status (?status=ACCEPTED)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 200', function () {",
+                      "  pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Returns 4 accepted invitations in Club A (2 coaches + 2 athletes)', function () {",
+                      "  const list = pm.response.json();",
+                      "  pm.expect(list).to.be.an('array').with.lengthOf(4);",
+                      "  pm.expect(list.every((inv) => inv.status === 'ACCEPTED')).to.eql(true);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{clubCoachToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/organizations/{{clubAId}}/invitations?status=ACCEPTED",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "organizations",
+                    "{{clubAId}}",
+                    "invitations"
+                  ],
+                  "query": [
+                    {
+                      "key": "status",
+                      "value": "ACCEPTED"
+                    }
+                  ]
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "01.5 - Memberships & Leave/Revoke Lifecycle",
+          "description": "Covers `GET /organizations/{id}/members`, voluntary `POST /organizations/{id}/leave`, immediate `POST /organizations/{id}/memberships/{membershipId}/revoke`, and last-president protection.",
+          "item": [
+            {
+              "name": "List Active Club A Members (Paginated)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 200', function () {",
+                      "  pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Club A has 5 active members (1 President, 2 Coaches, 2 Athletes)', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.total).to.eql(5);",
+                      "  pm.expect(body.items).to.be.an('array').with.lengthOf(5);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{clubPresidentToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/organizations/{{clubAId}}/members?status=ACTIVE&limit=20&offset=0",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "organizations",
+                    "{{clubAId}}",
+                    "members"
+                  ],
+                  "query": [
+                    {
+                      "key": "status",
+                      "value": "ACTIVE"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "20"
+                    },
+                    {
+                      "key": "offset",
+                      "value": "0"
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "[Negative] Last Active President Attempts to Leave Club A -> 409 LAST_PRESIDENT",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 409', function () {",
+                      "  pm.response.to.have.status(409);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('ErrorResponseBody matches LAST_PRESIDENT (409)', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.statusCode).to.eql(409);",
+                      "  pm.expect(body.code).to.eql('LAST_PRESIDENT');",
+                      "  pm.expect(body.message).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.correlationId).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.timestamp).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.path).to.be.a('string').and.include('/api/v1/');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{clubPresidentToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/organizations/{{clubAId}}/leave",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "organizations",
+                    "{{clubAId}}",
+                    "leave"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Rival Club B Invites Guest Athlete (For Leave & Revoke Flow)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 201', function () {",
+                      "  pm.response.to.have.status(201);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Stored guestRivalInviteId', function () {",
+                      "  pm.collectionVariables.set('guestRivalInviteId', pm.response.json().invitation.id);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{rivalCoachToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"invitedEmail\": \"{{guestAthleteEmail}}\",\n  \"targetRole\": \"ATHLETE\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/organizations/{{rivalClubId}}/invitations",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "organizations",
+                    "{{rivalClubId}}",
+                    "invitations"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Guest Athlete Accepts Rival Club B Invitation",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 200', function () {",
+                      "  pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Guest Athlete active in Rival Club B', function () {",
+                      "  pm.expect(pm.response.json().status).to.eql('ACTIVE');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{guestAthleteToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/invitations/{{guestRivalInviteId}}/accept",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "invitations",
+                    "{{guestRivalInviteId}}",
+                    "accept"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Guest Athlete Voluntarily Leaves Rival Club B (/organizations/{id}/leave)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 204', function () {",
+                      "  pm.response.to.have.status(204);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{guestAthleteToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/organizations/{{rivalClubId}}/leave",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "organizations",
+                    "{{rivalClubId}}",
+                    "leave"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Re-Invite Guest Athlete to Rival Club B (For Revoke Flow)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 201', function () {",
+                      "  pm.response.to.have.status(201);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Stored guestReinviteId', function () {",
+                      "  pm.collectionVariables.set('guestReinviteId', pm.response.json().invitation.id);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{rivalCoachToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"invitedEmail\": \"{{guestAthleteEmail}}\",\n  \"targetRole\": \"ATHLETE\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/organizations/{{rivalClubId}}/invitations",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "organizations",
+                    "{{rivalClubId}}",
+                    "invitations"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Guest Athlete Re-Joins Rival Club B",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 200', function () {",
+                      "  pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Stored guestRivalMembershipId', function () {",
+                      "  pm.collectionVariables.set('guestRivalMembershipId', pm.response.json().id);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{guestAthleteToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/invitations/{{guestReinviteId}}/accept",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "invitations",
+                    "{{guestReinviteId}}",
+                    "accept"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Rival Club B Coach Revokes Guest Membership (/memberships/{id}/revoke)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 200', function () {",
+                      "  pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('Membership status immediately transitions to REVOKED', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.status).to.eql('REVOKED');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{rivalCoachToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/organizations/{{rivalClubId}}/memberships/{{guestRivalMembershipId}}/revoke",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "organizations",
+                    "{{rivalClubId}}",
+                    "memberships",
+                    "{{guestRivalMembershipId}}",
+                    "revoke"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "[Negative] Revoked Guest Athlete Immediate Access Cut on Rival Club B -> 403 INSUFFICIENT_ORG_ROLE",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP status is 403', function () {",
+                      "  pm.response.to.have.status(403);",
+                      "});",
+                      "pm.test('Response includes x-correlation-id traceability header', function () {",
+                      "  pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string').and.not.be.empty;",
+                      "});",
+                      "pm.test('ErrorResponseBody matches INSUFFICIENT_ORG_ROLE (403)', function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.statusCode).to.eql(403);",
+                      "  pm.expect(body.code).to.eql('INSUFFICIENT_ORG_ROLE');",
+                      "  pm.expect(body.message).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.correlationId).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.timestamp).to.be.a('string').and.not.be.empty;",
+                      "  pm.expect(body.path).to.be.a('string').and.include('/api/v1/');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{guestAthleteToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/organizations/{{rivalClubId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "organizations",
+                    "{{rivalClubId}}"
+                  ]
+                }
+              },
+              "response": []
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
